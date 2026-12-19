@@ -9,7 +9,25 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="../shared/ui.css">
-<style>:root { --bg: #0e0c16; --accent: #3d8bff; }</style>
+<style>
+:root { --bg: #0e0c16; --accent: #3d8bff; }
+.oaths { display: grid; gap: 8px; width: min(420px, 100%); }
+.oath { appearance: none; text-align: left; border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #ddd;
+  border-radius: 12px; padding: 9px 12px; font: 13px/1.3 system-ui, sans-serif; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; cursor: pointer; }
+.oath b { font-size: 16px; color: #fff; grid-column: 1; }
+.oath span { grid-column: 1; color: #aaa; }
+.oath i { grid-column: 2; grid-row: 1 / 3; align-self: center; font-style: normal; color: #8fd3ff; font-size: 12px; }
+.oath.sel { border-color: #3d8bff; background: rgba(61,139,255,.18); }
+.oath:disabled { opacity: .4; }
+.cost { float: right; color: #ffd84a; font-weight: 700; }
+.choice.taken { opacity: .55; border-color: #7dffb0; }
+.stats { display: grid; grid-template-columns: auto auto; gap: 4px 18px; font-size: 14px; color: #aaa; text-align: left; }
+.stats b { color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
+.stats .wide { grid-column: 1 / 3; color: #ffd84a; font-size: 13px; text-align: center; margin-top: 4px; }
+.unlock { color: #7dffb0; font-weight: 700; }
+.foes { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; text-align: left; font-size: 13px; color: #bbb; width: min(460px, 100%); }
+.foes b { white-space: nowrap; }
+</style>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -18,8 +36,10 @@
 
 <div class="overlay" id="title">
   <h1>LUNGE</h1>
-  <p>A spear, a shield and a hex-shaped hole full of monsters. Every move is an attack. Plan three turns ahead.</p>
+  <p>A spear, a shield and a hex-shaped hole full of monsters. Every move is an attack. Hold any tile to see exactly what it will do.</p>
   <p class="sub" id="best"></p>
+  <div class="oaths" id="oaths"></div>
+  <button class="btn" id="continue-run" hidden>Continue</button>
   <button class="btn" id="play">Dive</button>
   <button class="btn ghost" id="daily">Daily dive</button>
   <button class="btn ghost" id="how">How to play</button>
@@ -29,26 +49,38 @@
 <div class="overlay" id="help" hidden>
   <h2>How to play</h2>
   <div class="choices">
-    <div class="choice"><b>Move = attack</b>Tap a neighbouring tile. Stepping <i>toward</i> an enemy with a gap between you <b>lunges</b> and kills it. Moving so an enemy stays next to you <b>stabs</b> it. Chain both for combos.</div>
-    <div class="choice"><b>Leap</b>Tap a tile 2 away. Stuns everything you land next to. Recharges.</div>
-    <div class="choice"><b>Bash</b>Tap an adjacent enemy to shove it. Into lava = dead. Into another enemy = both stunned.</div>
-    <div class="choice"><b>Throw</b>Tap an enemy in a straight line to throw your spear. Walk over it to pick it back up. No spear, no stabs.</div>
-    <div class="choice"><b>Read the red</b>Red tiles with ! will be hit on the enemies' turn. Ranged foes reload between shots (pips above them). Bombs blow up 2 turns after landing.</div>
-    <div class="choice"><b>Descend</b>Take the stairs whenever you like. Clear a floor for +1 heart. Golden altars grant a blessing. The Ember waits at depth 12.</div>
+    <div class="choice"><b>Hold to preview</b>Press any tile and keep holding: the board shows who dies (✖), who gets cracked or stunned, where you land, and whether you'll be hit there. Release to do it, slide off the board to cancel. A quick tap that would cost a heart asks for a second tap.</div>
+    <div class="choice"><b>Move = attack</b>Step <i>toward</i> an enemy with one empty tile between you to <b>lunge</b> it. Step so an enemy stays next to you to <b>stab</b> it. Do both in one step for combos.</div>
+    <div class="choice"><b>Leap · Bash · Throw</b>Tap a tile 2 away to leap: everything you land next to is stunned. Tap a neighbouring enemy to bash it one tile — into lava it dies, into another enemy both are stunned. Tap an enemy in a straight line to throw your spear, then walk over it to pick it up.</div>
+    <div class="choice"><b>Read the red</b>Red tiles get hit on the enemies' turn, dashed lines show who's aiming at you. Enemies only ever attack what the red showed.</div>
+    <div class="choice"><b>Favor ✦</b>Kills, combos, clean floors and full clears earn favor. Spend it at golden altars on blessings, or to mend. Every 6th depth a Warden guards the stairs. The Ember waits at depth 12.</div>
+  </div>
+  <div class="foes">
+    <b style="color:#ff4d5e">■ Footman</b><span>Hits you when it starts next to you.</span>
+    <b style="color:#7bd66b">▲ Archer</b><span>Shoots straight lines 2–5 away. Reloads.</span>
+    <b style="color:#9fb0d6">■ Brute</b><span>Two hits to kill. Slow.</span>
+    <b style="color:#ffae3d">● Bomber</b><span>Bomb lands on you, blows 2 turns later.</span>
+    <b style="color:#c07bff">◆ Wizard</b><span>Beam along a line 2–5 away.</span>
+    <b style="color:#ff8fd0">▼ Hound</b><span>Pounces from 2 tiles when charged.</span>
+    <b style="color:#4fe3cf">✶ Warlock</b><span>Raises footmen. Kill it first.</span>
+    <b style="color:#ffcf5a">⬢ Warden</b><span>Boss. Raises its hammer, then slams all around it. Bash or leap to cancel.</span>
   </div>
   <button class="btn" id="help-close">Got it</button>
 </div>
 
 <div class="overlay" id="altar" hidden>
   <h2>Altar</h2>
-  <p>Choose a blessing.</p>
+  <p id="altar-favor"></p>
   <div class="choices" id="altar-choices"></div>
+  <button class="btn ghost" id="altar-leave">Leave the altar</button>
 </div>
 
 <div class="overlay" id="over" hidden>
   <h1>FALLEN</h1>
   <p id="over-text"></p>
+  <div class="stats" id="over-stats"></div>
   <p class="sub" id="over-best"></p>
+  <p class="unlock" id="over-unlock"></p>
   <button class="btn" id="again">Dive again</button>
   <button class="btn ghost" id="to-title">Title</button>
 </div>
@@ -56,6 +88,7 @@
 <div class="overlay" id="win" hidden>
   <h1>THE EMBER</h1>
   <p id="win-text"></p>
+  <div class="stats" id="win-stats"></div>
   <button class="btn" id="continue">Keep diving</button>
 </div>
 
