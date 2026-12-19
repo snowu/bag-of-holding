@@ -31,4 +31,14 @@ export const GAMES = [
       <rect x="42" y="20" width="40" height="58" rx="6" fill="#241e14" stroke="#d6a83d" stroke-width="4" transform="rotate(10 62 49)"/>
       <circle cx="62" cy="46" r="11" fill="#ffcf7a"/><circle cx="62" cy="46" r="17" fill="none" stroke="#ffcf7a" stroke-width="2" stroke-dasharray="3 4"/>`,
   },
+  {
+    id: 'parry', name: 'Parry', bg: '#1b1030', color: '#ff8a5c', orientation: 'any',
+    blurb: 'Sunset samurai duels against a ladder of ten. Perfect parries, feints, unblockables and deathblows. Pure timing.',
+    tags: 'action · skill · short duels',
+    icon: `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1030"/><stop offset=".6" stop-color="#d9603b"/><stop offset="1" stop-color="#f2b25c"/></linearGradient></defs>
+      <rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="70" r="22" fill="#ffe6aa"/><rect y="70" width="100" height="30" fill="#120a0c"/>
+      <line x1="18" y1="78" x2="62" y2="30" stroke="#d8d8e0" stroke-width="4" stroke-linecap="round"/>
+      <line x1="82" y1="78" x2="38" y2="30" stroke="#d8d8e0" stroke-width="4" stroke-linecap="round"/>
+      <path d="M50 38 l4 8 l9 1 l-7 5 l2 9 l-8 -5 l-8 5 l2 -9 l-7 -5 l9 -1z" fill="#fff"/>`,
+  },
 ]

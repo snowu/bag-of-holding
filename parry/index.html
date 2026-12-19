@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1030">
+<title>Parry</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="../shared/ui.css">
+<style>:root { --bg: #1b1030; --accent: #d9603b; } .overlay { background: rgba(20, 8, 16, .82); }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="home" href="../">⌂</a>
+<button class="mute" id="mute">🔊</button>
+
+<div class="overlay" id="title">
+  <h1>PARRY</h1>
+  <p>Ten duelists stand between you and the Sword Saint. Read the glint. Catch the blade. Break their posture.</p>
+  <p class="sub" id="best"></p>
+  <button class="btn" id="play">Draw your sword</button>
+  <button class="btn ghost" id="how">How to duel</button>
+  <button class="btn ghost" id="install" hidden>Install app</button>
+</div>
+
+<div class="overlay" id="help" hidden>
+  <h2>How to duel</h2>
+  <div class="choices">
+    <div class="choice"><b>Parry: tap the right half</b>Time it to the moment the blade lands. A perfect parry (gold sparks) costs you nothing and fills their posture bar. Early or late is only a block: chip damage and your own posture.</div>
+    <div class="choice"><b>Strike: tap the left half</b>Cut when they are open: right after a combo ends, while staggered, or early in a windup (some foes cannot be interrupted). Idle foes often guard.</div>
+    <div class="choice"><b>Dodge: swipe anywhere</b>Red glint and 危 mean an unblockable attack. Dodge it, do not parry.</div>
+    <div class="choice"><b>Feints</b>Some windups hold and shiver before striking. Wait for the real swing.</div>
+    <div class="choice"><b>Deathblow</b>Fill their posture and they break (✸). Strike for an instant kill.</div>
+  </div>
+  <button class="btn" id="help-close">Got it</button>
+</div>
+
+<div class="overlay" id="tech" hidden>
+  <h2>Victory</h2>
+  <p class="sub" id="tech-hp"></p>
+  <p>Learn a technique.</p>
+  <div class="choices" id="tech-choices"></div>
+</div>
+
+<div class="overlay" id="path" hidden>
+  <h2>The road forks</h2>
+  <div class="choices" id="path-choices"></div>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <h1>CUT DOWN</h1>
+  <p id="over-text"></p>
+  <p class="sub" id="over-best"></p>
+  <button class="btn" id="again">Again</button>
+  <button class="btn ghost" id="to-title">Title</button>
+</div>
+
+<div class="overlay" id="win" hidden>
+  <h1>SWORD SAINT</h1>
+  <p>The Saint lowers their blade and bows. The ladder goes on, if you do.</p>
+  <button class="btn" id="endless">Keep climbing</button>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>

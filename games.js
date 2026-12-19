@@ -26,5 +26,14 @@ export const GAMES = [
     "orientation": "portrait",
     "blurb": "Deckbuilding roguelike. Climb a branching Spire over three acts, with relics, shops, story events and ascension levels.",
     "tags": "cards · turn-based · resumable runs"
+  },
+  {
+    "id": "parry",
+    "name": "Parry",
+    "bg": "#1b1030",
+    "color": "#ff8a5c",
+    "orientation": "any",
+    "blurb": "Sunset samurai duels against a ladder of ten. Perfect parries, feints, unblockables and deathblows. Pure timing.",
+    "tags": "action · skill · short duels"
   }
 ]
