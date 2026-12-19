@@ -17,5 +17,14 @@ export const GAMES = [
     "orientation": "any",
     "blurb": "Horde survival. Weapons fire on their own, you dodge. Dash through attacks for a perfect slow-mo.",
     "tags": "action · 10-minute runs · meta upgrades"
+  },
+  {
+    "id": "deckbound",
+    "name": "Deckbound",
+    "bg": "#16121c",
+    "color": "#ffcf7a",
+    "orientation": "portrait",
+    "blurb": "Deckbuilding roguelike. Climb a branching Spire over three acts, with relics, shops, story events and ascension levels.",
+    "tags": "cards · turn-based · resumable runs"
   }
 ]

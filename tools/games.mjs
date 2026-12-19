@@ -22,4 +22,13 @@ export const GAMES = [
       <circle cx="50" cy="52" r="11" fill="#f2f0ff"/><circle cx="55" cy="52" r="4" fill="#7fe0ff"/>
       <path d="M78 52 l5 -9 l5 9 l-5 9z" fill="#ffd34d"/><path d="M12 52 l5 -9 l5 9 l-5 9z" fill="#ffd34d"/>`,
   },
+  {
+    id: 'deckbound', name: 'Deckbound', bg: '#16121c', color: '#ffcf7a', orientation: 'portrait',
+    blurb: 'Deckbuilding roguelike. Climb a branching Spire over three acts, with relics, shops, story events and ascension levels.',
+    tags: 'cards · turn-based · resumable runs',
+    icon: `<rect width="100" height="100" fill="#16121c"/>
+      <rect x="18" y="22" width="40" height="58" rx="6" fill="#23161a" stroke="#c8553d" stroke-width="4" transform="rotate(-12 38 51)"/>
+      <rect x="42" y="20" width="40" height="58" rx="6" fill="#241e14" stroke="#d6a83d" stroke-width="4" transform="rotate(10 62 49)"/>
+      <circle cx="62" cy="46" r="11" fill="#ffcf7a"/><circle cx="62" cy="46" r="17" fill="none" stroke="#ffcf7a" stroke-width="2" stroke-dasharray="3 4"/>`,
+  },
 ]
