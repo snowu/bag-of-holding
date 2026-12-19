@@ -9,7 +9,16 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="../shared/ui.css">
-<style>:root { --bg: #1b1030; --accent: #d9603b; } .overlay { background: rgba(20, 8, 16, .82); }</style>
+<style>
+  :root { --bg: #1b1030; --accent: #d9603b; }
+  .overlay { background: rgba(20, 8, 16, .84); }
+  .timeline { position: relative; height: 22px; margin: 10px auto 0; width: min(320px, 80vw); background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.05)); border-radius: 6px; }
+  .timeline i { position: absolute; top: 4px; width: 4px; height: 14px; border-radius: 2px; transform: translateX(-2px); opacity: .9; }
+  .timeline .zero { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: #fff; }
+  .legend { font-size: 11px; color: #888; display: flex; justify-content: space-between; width: min(320px, 80vw); margin: 2px auto 0; }
+  #calib-beat { width: 90px; height: 90px; border-radius: 50%; background: #444; margin: 10px auto; }
+  #calib .row .btn { min-width: 0; padding: 10px 18px; }
+</style>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -21,25 +30,42 @@
   <p>Ten duelists stand between you and the Sword Saint. Read the glint. Catch the blade. Break their posture.</p>
   <p class="sub" id="best"></p>
   <button class="btn" id="play">Draw your sword</button>
-  <button class="btn ghost" id="how">How to duel</button>
+  <button class="btn ghost" id="daily">Daily ladder</button>
+  <div class="row">
+    <button class="btn ghost" id="how" style="min-width:0">How to duel</button>
+    <button class="btn ghost" id="settings" style="min-width:0">Timing</button>
+  </div>
   <button class="btn ghost" id="install" hidden>Install app</button>
 </div>
 
 <div class="overlay" id="help" hidden>
   <h2>How to duel</h2>
   <div class="choices">
-    <div class="choice"><b>Parry: tap the right half</b>Time it to the moment the blade lands. A perfect parry (gold sparks) costs you nothing and fills their posture bar. Early or late is only a block: chip damage and your own posture.</div>
-    <div class="choice"><b>Strike: tap the left half</b>Cut when they are open: right after a combo ends, while staggered, or early in a windup (some foes cannot be interrupted). Idle foes often guard.</div>
-    <div class="choice"><b>Dodge: swipe anywhere</b>Red glint and 危 mean an unblockable attack. Dodge it, do not parry.</div>
-    <div class="choice"><b>Feints</b>Some windups hold and shiver before striking. Wait for the real swing.</div>
-    <div class="choice"><b>Deathblow</b>Fill their posture and they break (✸). Strike for an instant kill.</div>
+    <div class="choice"><b>Parry · tap the right half</b>Tap as the blade lands. The glint flashes the same 0.3 s before every impact: read the glint, not the arm. Perfect parries (gold sparks) cost nothing and fill their posture. Early or late is a block: it costs your posture, and HP once that runs high.</div>
+    <div class="choice"><b>Strike · tap the left half</b>They can take two clean cuts per opening, then they deflect the third and counter at once. You can interrupt a windup early, but only once per combo, and armoured foes never. Attacking a raised guard builds toward a deflect.</div>
+    <div class="choice"><b>Heavy · hold the left half</b>Hold until the blade glows, then release. Breaks a raised guard and deals big posture damage, but it is slow.</div>
+    <div class="choice"><b>危 Perilous attacks</b>Red glint. SWEEP: swipe ← to backstep. THRUST: swipe → to step in for a <b>Mikiri counter</b>, which wrecks their posture. Neither can be parried.</div>
+    <div class="choice"><b>Feints and delays</b>Some swings hitch halfway, others hang in the air. Wait for the glint.</div>
+    <div class="choice"><b>Deathblow</b>Fill their posture and they break (✸). Strike for a deathblow. The Saint takes two.</div>
   </div>
   <button class="btn" id="help-close">Got it</button>
+</div>
+
+<div class="overlay" id="calib" hidden>
+  <h2>Timing</h2>
+  <p>Phones add touch and audio delay. Tap along to ten beats and Parry will compensate for yours.</p>
+  <div id="calib-beat"></div>
+  <p class="sub" id="calib-out"></p>
+  <button class="btn" id="calib-go">Calibrate</button>
+  <div class="row"><button class="btn ghost" id="calib-minus">−10</button><span id="calib-val" style="align-self:center"></span><button class="btn ghost" id="calib-plus">+10</button></div>
+  <button class="btn ghost" id="calib-close">Done</button>
 </div>
 
 <div class="overlay" id="tech" hidden>
   <h2>Victory</h2>
   <p class="sub" id="tech-hp"></p>
+  <p id="tech-stats"></p>
+  <div class="legend"><span>early</span><span>impact</span><span>late</span></div>
   <p>Learn a technique.</p>
   <div class="choices" id="tech-choices"></div>
 </div>
@@ -52,6 +78,7 @@
 <div class="overlay" id="over" hidden>
   <h1>CUT DOWN</h1>
   <p id="over-text"></p>
+  <p id="over-stats"></p>
   <p class="sub" id="over-best"></p>
   <button class="btn" id="again">Again</button>
   <button class="btn ghost" id="to-title">Title</button>
