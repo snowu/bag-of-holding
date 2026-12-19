@@ -35,5 +35,14 @@ export const GAMES = [
     "orientation": "any",
     "blurb": "Sunset samurai duels against a ladder of ten. Perfect parries, feints, unblockables and deathblows. Pure timing.",
     "tags": "action · skill · short duels"
+  },
+  {
+    "id": "ember-road",
+    "name": "Ember Road",
+    "bg": "#1a1412",
+    "color": "#ffb36b",
+    "orientation": "portrait",
+    "blurb": "Story RPG. Carry the last flame across four regions. Branching roads, companions, food and lantern oil, and four endings shaped by what you did.",
+    "tags": "story · choices · light RPG combat"
   }
 ]

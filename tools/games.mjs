@@ -41,4 +41,13 @@ export const GAMES = [
       <line x1="82" y1="78" x2="38" y2="30" stroke="#d8d8e0" stroke-width="4" stroke-linecap="round"/>
       <path d="M50 38 l4 8 l9 1 l-7 5 l2 9 l-8 -5 l-8 5 l2 -9 l-7 -5 l9 -1z" fill="#fff"/>`,
   },
+  {
+    id: 'ember-road', name: 'Ember Road', bg: '#1a1412', color: '#ffb36b', orientation: 'portrait',
+    blurb: 'Story RPG. Carry the last flame across four regions. Branching roads, companions, food and lantern oil, and four endings shaped by what you did.',
+    tags: 'story · choices · light RPG combat',
+    icon: `<defs><radialGradient id="g" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#7a3a14"/><stop offset="1" stop-color="#1a1412"/></radialGradient></defs>
+      <rect width="100" height="100" fill="url(#g)"/><path d="M10 92 Q50 60 46 40 L54 40 Q50 60 90 92z" fill="#3a2a22"/>
+      <rect x="40" y="26" width="20" height="26" rx="4" fill="none" stroke="#c9a27a" stroke-width="3"/><path d="M44 26 Q50 16 56 26" fill="none" stroke="#c9a27a" stroke-width="3"/>
+      <path d="M50 30 Q57 40 50 48 Q43 40 50 30z" fill="#ffc27a"/><circle cx="50" cy="42" r="14" fill="#ffa040" opacity=".25"/>`,
+  },
 ]
