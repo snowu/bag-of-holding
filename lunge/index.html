@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e0c16">
+<title>Lunge</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="../shared/ui.css">
+<style>:root { --bg: #0e0c16; --accent: #3d8bff; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="home" href="../">⌂</a>
+<button class="mute" id="mute">🔊</button>
+
+<div class="overlay" id="title">
+  <h1>LUNGE</h1>
+  <p>A spear, a shield and a hex-shaped hole full of monsters. Every move is an attack. Plan three turns ahead.</p>
+  <p class="sub" id="best"></p>
+  <button class="btn" id="play">Dive</button>
+  <button class="btn ghost" id="daily">Daily dive</button>
+  <button class="btn ghost" id="how">How to play</button>
+  <button class="btn ghost" id="install" hidden>Install app</button>
+</div>
+
+<div class="overlay" id="help" hidden>
+  <h2>How to play</h2>
+  <div class="choices">
+    <div class="choice"><b>Move = attack</b>Tap a neighbouring tile. Stepping <i>toward</i> an enemy with a gap between you <b>lunges</b> and kills it. Moving so an enemy stays next to you <b>stabs</b> it. Chain both for combos.</div>
+    <div class="choice"><b>Leap</b>Tap a tile 2 away. Stuns everything you land next to. Recharges.</div>
+    <div class="choice"><b>Bash</b>Tap an adjacent enemy to shove it. Into lava = dead. Into another enemy = both stunned.</div>
+    <div class="choice"><b>Throw</b>Tap an enemy in a straight line to throw your spear. Walk over it to pick it back up. No spear, no stabs.</div>
+    <div class="choice"><b>Read the red</b>Red tiles with ! will be hit on the enemies' turn. Ranged foes reload between shots (pips above them). Bombs blow up 2 turns after landing.</div>
+    <div class="choice"><b>Descend</b>Take the stairs whenever you like. Clear a floor for +1 heart. Golden altars grant a blessing. The Ember waits at depth 12.</div>
+  </div>
+  <button class="btn" id="help-close">Got it</button>
+</div>
+
+<div class="overlay" id="altar" hidden>
+  <h2>Altar</h2>
+  <p>Choose a blessing.</p>
+  <div class="choices" id="altar-choices"></div>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <h1>FALLEN</h1>
+  <p id="over-text"></p>
+  <p class="sub" id="over-best"></p>
+  <button class="btn" id="again">Dive again</button>
+  <button class="btn ghost" id="to-title">Title</button>
+</div>
+
+<div class="overlay" id="win" hidden>
+  <h1>THE EMBER</h1>
+  <p id="win-text"></p>
+  <button class="btn" id="continue">Keep diving</button>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
