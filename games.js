@@ -8,5 +8,14 @@ export const GAMES = [
     "orientation": "portrait",
     "blurb": "Hex tactics roguelike. Every step is a spear strike. Plan three turns ahead.",
     "tags": "turn-based · tactics"
+  },
+  {
+    "id": "swarmfall",
+    "name": "Swarmfall",
+    "bg": "#0d0b14",
+    "color": "#9b7bff",
+    "orientation": "any",
+    "blurb": "Horde survival. Weapons fire on their own, you dodge. Dash through attacks for a perfect slow-mo.",
+    "tags": "action · 10-minute runs · meta upgrades"
   }
 ]

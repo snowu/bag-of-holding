@@ -1,0 +1,30 @@
+{
+  "id": "/carry-on/swarmfall/",
+  "name": "Swarmfall",
+  "short_name": "Swarmfall",
+  "description": "Horde survival. Weapons fire on their own, you dodge. Dash through attacks for a perfect slow-mo.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0d0b14",
+  "theme_color": "#0d0b14",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
