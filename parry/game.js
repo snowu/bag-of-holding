@@ -20,6 +20,8 @@ const QUICK = { startup: 0.085, recover: 0.27 }
 const HEAVY = { charge: 0.42, startup: 0.16, recover: 0.42 }
 const DODGE = { iframes: 0.3, total: 0.42 }
 const MIKIRI_EARLY = 0.26
+const RUSH = 0.6 // whiffed parries inside this window spoil the next one
+const DODGE_TIRED = 0.35 // a dodge this soon after the last one ends has fewer iframes
 
 // Move kinds: n normal (parry) · s sweep (perilous: dodge) · t thrust (perilous:
 // step IN for a Mikiri counter, or dodge) · f feint (hitch, then real swing) ·
@@ -74,7 +76,7 @@ const trails = { p: [], f: [] }
 function newRun(daily) {
   const seed = daily ? dailySeed(11) : (Math.random() * 2 ** 31) | 0
   P = { hp: 6, maxHp: 6, posture: 0, maxPosture: 10, floor: 0, t: {}, state: 'idle', st: 0, parryAt: -9, dodgeAt: -9, dodgeDir: 0, chain: 0, kills: 0, rand: rng(seed), daily, seed,
-    log: [], totals: { perfect: 0, block: 0, hit: 0, mikiri: 0, deflected: 0 } }
+    presses: [], parryGrade: 2, log: [], totals: { perfect: 0, block: 0, hit: 0, mikiri: 0, deflected: 0 } }
   nextDuel()
 }
 function ladderFoe(floor) {
@@ -146,7 +148,15 @@ function parry() {
   if (busy() && P.state !== 'strike') return
   if (P.state === 'parry' && gt - P.parryAt < PARRY_RECOVER) return // no mashing
   if (P.state === 'strike' && P.st > QUICK.startup) return
-  P.state = 'parry'; P.st = 0; P.parryAt = nowPrecise() - calib / 1000
+  // Deflecting on rhythm costs nothing. Every press that met no blade in the last
+  // RUSH seconds makes this one worse: one whiff and it can only block, two and it
+  // is a flinch that blocks nothing.
+  const t = nowPrecise() - calib / 1000
+  P.presses = P.presses.filter((x) => t - x.t < RUSH)
+  const whiffs = P.presses.filter((x) => !x.used).length
+  P.parryGrade = whiffs === 0 ? 2 : whiffs === 1 ? 1 : 0
+  P.press = { t, used: false }; P.presses.push(P.press)
+  P.state = 'parry'; P.st = 0; P.parryAt = t
   tone({ type: 'triangle', f: 760, d: 0.04, v: 0.04 })
 }
 function beginCharge() {
@@ -162,7 +172,10 @@ function releaseCharge() {
 }
 function dodge(dir) {
   if (P.state === 'dodge' || P.state === 'stagger' || P.state === 'heavy') return
-  P.state = 'dodge'; P.st = 0; P.dodgeDir = dir; P.dodgeAt = nowPrecise() - calib / 1000
+  const t = nowPrecise() - calib / 1000
+  P.dodgeChain = t - (P.dodgeAt + DODGE.total) < DODGE_TIRED ? (P.dodgeChain || 0) + 1 : 0
+  P.dodgeIF = DODGE.iframes * (P.dodgeChain === 0 ? 1 : P.dodgeChain === 1 ? 0.5 : 0)
+  P.state = 'dodge'; P.st = 0; P.dodgeDir = dir; P.dodgeAt = t
   sfx.dash()
 }
 
@@ -183,7 +196,12 @@ function foeUpdate(dt) {
       f.hit++
       if (f.hit < f.seq.length) startWindup()
       else if (f.counter) { f.state = 'idle'; f.st = 0.5 + P.rand.next() * 0.4; f.counter = false; f.hyper = false } // a punish leaves no opening
-      else { f.state = 'open'; f.st = 0.62 * (f.lightning ? 2 : 1); f.lightning = false; f.hyper = false; f.hitsTaken = 0 }
+      else if (f.last === 'hit') { f.state = 'idle'; f.st = 0.35 + P.rand.next() * 0.3; f.hyper = false; f.lightning = false } // you ate the finisher: no opening
+      else {
+        // the opening is earned by how you met the last blow
+        f.state = 'open'; f.st = (f.last === 'perfect' ? 0.75 : 0.5) * (f.lightning ? 2 : 1); f.lightning = false; f.hyper = false; f.hitsTaken = 0
+        tone({ type: 'sine', f: 520, f2: 780, d: 0.08, v: 0.05 })
+      }
     }
   } else if (f.state === 'open') {
     if (f.st <= 0) { f.state = 'idle'; f.st = rand(f.d.idle) / f.speed }
@@ -229,22 +247,25 @@ function judge() {
   // dodge: iframes from the swipe
   const dd = f.impactAt - P.dodgeAt
   if (P.state === 'dodge' || (gt - P.dodgeAt) < DODGE.total + JUDGE) {
-    const inFrames = dd >= -0.02 && dd <= DODGE.iframes
+    const inFrames = dd >= -0.02 && dd <= (P.dodgeIF ?? DODGE.iframes)
     if (inFrames) {
       if (f.kind === 't' && P.dodgeDir === 1 && dd <= MIKIRI_EARLY) return mikiri()
-      floatText('DODGE', '#8fd3ff', 0.42)
+      floatText('DODGE', '#8fd3ff', 0.42); f.last = 'dodge'
       return
     }
   }
   const pd = P.parryAt - f.impactAt
   const eye = 1 + 0.3 * (P.t.eye || 0)
-  if (!perilous && pd >= -BLOCK_EARLY && pd <= BLOCK_LATE && gt - P.parryAt < 0.45) {
+  if (!perilous && P.parryGrade > 0 && pd >= -BLOCK_EARLY && pd <= BLOCK_LATE && gt - P.parryAt < 0.45) {
     P.duel.offsets.push(Math.round(pd * 1000))
-    if (pd >= -PERFECT_EARLY * eye && pd <= PERFECT_LATE * eye) return perfectParry(last, pd)
-    return block(pd)
+    if (P.press) P.press.used = true
+    if (P.parryGrade === 2 && pd >= -PERFECT_EARLY * eye && pd <= PERFECT_LATE * eye) { f.last = 'perfect'; return perfectParry(last, pd) }
+    f.last = 'block'
+    return block(pd, P.parryGrade < 2)
   }
+  if (!perilous && P.parryGrade === 0 && pd >= -BLOCK_EARLY && pd <= BLOCK_LATE) floatText('FLUSTERED', '#ff9a5a', 0.44, 14)
   // it lands
-  ev('landed')
+  ev('landed'); f.last = 'hit'
   P.chain = 0
   P.duel.hit++; P.totals.hit++
   hurt(perilous || f.counter ? 2 : 1, perilous ? 'PERILOUS' : f.counter ? 'PUNISHED' : null)
@@ -261,9 +282,9 @@ function perfectParry(last, pd) {
   if (P.t.ichi && P.chain >= 3 && !P.ichiReady) { P.ichiReady = true; floatText('ICHIMONJI READY', '#ff7a5a', 0.3, 15) }
   checkBreak()
 }
-function block(pd) {
+function block(pd, rushed) {
   P.duel.block++; P.totals.block++; P.chain = 0
-  clash(false, pd)
+  clash(false, pd, rushed)
   P.posture += 2.5
   F.posture += 0.6
   if (!P.t.deflect && P.posture > P.maxPosture * 0.5) hurt(0.5)
@@ -279,7 +300,7 @@ function mikiri() {
   f.state = 'stagger'; f.st = 0.9; f.resume = 'open'; f.hyper = false
   checkBreak()
 }
-function clash(perfect, pd) {
+function clash(perfect, pd, rushed) {
   const x = V.w * 0.5, y = groundY() - 100 * scale()
   const ms = Math.round(pd * 1000)
   if (perfect) {
@@ -292,7 +313,7 @@ function clash(perfect, pd) {
   } else {
     parts.burst(x, y, 10, { color: ['#bbb', '#888'], speed: 220, life: 0.25, size: 2.5, grav: 600 })
     sfx.block(); shake.add(3)
-    floatText(ms < 0 ? `early ${-ms}ms` : `late ${ms}ms`, '#aaa', 0.5, 13)
+    floatText(rushed ? 'rushed · block only' : ms < 0 ? `early ${-ms}ms` : `late ${ms}ms`, rushed ? '#ff9a5a' : '#aaa', 0.5, 13)
   }
 }
 function checkBreak() {
@@ -362,9 +383,9 @@ function resolveStrike(heavy) {
       startCombo([{ w: 0.5 }], true); f.hyper = true
       return
     }
-    // trading into a committed swing: you scrape posture, they keep coming
-    f.posture += 0.3 * pmul; clashSmall(); floatText(f.d.armor ? 'ARMOR' : 'TOO LATE', '#aaa', 0.4, 13)
-    return checkBreak()
+    // trading into a committed swing does nothing, and you are mid-swing when it lands
+    ev('traded'); clashSmall(); floatText(f.d.armor ? 'ARMOR' : 'TOO LATE', '#aaa', 0.4, 13)
+    return false
   }
   if (f.state === 'open' || f.state === 'stagger') {
     if (f.hitsTaken >= 2 && !heavy) return deflectPlayer()

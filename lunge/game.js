@@ -71,6 +71,17 @@ const ZONES = [
 ]
 const zoneOf = (d) => ZONES[Math.floor((d - 1) / 3) % ZONES.length]
 const MEND_COST = 3
+// One optional goal per floor. kills: how a kill must happen; n: how many.
+const BOUNTIES = [
+  { id: 'lava', text: 'Bash an enemy into lava', reward: 3, how: ['lava'], n: 1 },
+  { id: 'throw', text: 'Kill with a thrown spear', reward: 2, how: ['throw'], n: 1 },
+  { id: 'lunge', text: 'Lunge-kill 3 enemies', reward: 3, how: ['lunge'], n: 3 },
+  { id: 'combo', text: 'Kill 2 in a single move', reward: 3, combo: 2 },
+  { id: 'grounded', text: 'Clear the floor without leaping', reward: 3, clear: true, noLeap: true },
+  { id: 'swift', text: 'Clear the floor in {T} turns', reward: 4, clear: true, turns: true },
+  { id: 'bomb', text: 'Let a bomb kill an enemy', reward: 3, how: ['bomb'], n: 1, need: 'bomber' },
+  { id: 'calm', text: 'Clear the floor without bashing', reward: 3, clear: true, noBash: true },
+]
 
 // ---------- state ----------
 let G = null
@@ -160,6 +171,13 @@ function nextFloor() {
     break
   }
   G.floorT0 = now
+  G.floorTurn0 = G.turns
+  G.bounty = null
+  if (!boss && G.depth > 1) {
+    const ok = BOUNTIES.filter((b) => !b.need || G.enemies.some((e) => e.type === b.need))
+    const b = pick(ok)
+    G.bounty = { id: b.id, reward: b.reward, n: 0, done: false, failed: false, limit: b.turns ? 3 + G.enemies.length * 2 : 0 }
+  }
   G.hurtFloor = false
   G.aegis = !!G.up.aegis
   for (const e of G.enemies) e.born = now + 0.25 + dist(e, CENTER) * 0.04
@@ -168,6 +186,24 @@ function nextFloor() {
   const z = zoneOf(G.depth), newZone = (G.depth - 1) % 3 === 0
   banner(boss ? `Depth ${G.depth}` : `Depth ${G.depth}`, boss ? 'THE WARDEN' : newZone ? z.name : '')
   persist()
+}
+
+const bountyDef = () => G.bounty && BOUNTIES.find((b) => b.id === G.bounty.id)
+const bountyText = () => { const b = bountyDef(); return b ? b.text.replace('{T}', G.bounty.limit) : '' }
+function bountyDone() {
+  const B = G.bounty; if (!B || B.done || B.failed) return
+  B.done = true; G.favor += B.reward; G.stats.favorEarned += B.reward; G.stats.bounties = (G.stats.bounties || 0) + 1
+  later(0.15, () => { const pp = px(G.player.q, G.player.r); parts.text(pp.x, pp.y - 44, `BOUNTY +${B.reward}✦`, { color: '#ffd84a', size: 19, life: 1.1 }); sfx.win() })
+}
+function bountyFail() { const B = G.bounty; if (B && !B.done && !B.failed) { B.failed = true; later(0.05, () => sfx.block()) } }
+function bountyKill(how) {
+  const B = G.bounty, d = bountyDef(); if (!B || B.done || B.failed || !d.how) return
+  if (d.how.includes(how) && ++B.n >= d.n) bountyDone()
+}
+function bountyClear() {
+  const B = G.bounty, d = bountyDef(); if (!B || B.done || B.failed || !d.clear) return
+  if (d.turns && G.turns - G.floorTurn0 > B.limit) return bountyFail()
+  bountyDone()
 }
 
 function makeEnemy(type, c, extra = {}) {
@@ -196,7 +232,7 @@ function resume() {
 // ---------- layout ----------
 let V, size = 30, ox = 0, oy = 0
 function layout(v) {
-  const top = 78, bottom = 150
+  const top = 96, bottom = 150
   size = Math.min(v.w / (SQ3 * (2 * R + 1.3)), (v.h - top - bottom) / (3 * R + 2.4))
   size = clamp(size, 14, 60)
   ox = v.w / 2; oy = top + (v.h - top - bottom) / 2
@@ -311,7 +347,7 @@ const ACTIVE = new Set(['wait', 'bash', 'throw', 'move', 'leap'])
 function simulate(plan) {
   if (!plan || !ACTIVE.has(plan.kind)) return null
   const real = G
-  const rec = { kills: new Set(), hits: new Map(), stuns: new Set(), pushes: new Map(), lunge: false, stab: false }
+  const rec = { kills: new Set(), hits: new Map(), stuns: new Set(), pushes: new Map(), lunge: false, stab: false, hows: [] }
   G = { ...real, player: { ...real.player }, spear: { ...real.spear }, up: real.up, stats: { ...real.stats }, bombs: real.bombs.map((b) => ({ ...b })), enemies: real.enemies.map((e) => ({ ...e, src: e })) }
   SIM = rec
   try {
@@ -337,6 +373,12 @@ function describe(plan, pv) {
   const st = [...pv.stuns].filter((e) => !pv.kills.has(e)).length
   if (st) bits.push(`✶ stuns ${st}`)
   if (pv.descend) bits.push('↓ descend')
+  const B = G.bounty, d = bountyDef()
+  if (B && !B.done && !B.failed) {
+    const hit = d.how ? B.n + pv.hows.filter((h) => d.how.includes(h)).length >= d.n : d.combo ? pv.kills.size >= d.combo : false
+    if (hit) bits.push('◇ completes bounty')
+    if ((d.noLeap && plan.kind === 'leap') || (d.noBash && plan.kind === 'bash')) bits.push('◇ fails bounty')
+  }
   return { name, bits: bits.join(' · ') || (plan.kind === 'wait' ? 'hold your ground' : ''), danger: pv.eff, blocked: pv.danger - pv.eff }
 }
 
@@ -366,6 +408,10 @@ function commit(plan) {
     later(0.12, () => { const pp = px(c.q, c.r); parts.text(pp.x, pp.y - 34, `${k}× COMBO +${k - 1}✦`, { color: '#ffd84a', size: 18 }); sfx.coin() })
   }
   G.stats.bestCombo = Math.max(G.stats.bestCombo, k)
+  const bd = bountyDef()
+  if (bd && bd.combo && k >= bd.combo) bountyDone()
+  if (bd && bd.noLeap && plan.kind === 'leap') bountyFail()
+  if (bd && bd.noBash && plan.kind === 'bash') bountyFail()
   if (plan.kind === 'move' || plan.kind === 'leap') {
     const cell = cellAt(G.player)
     if (cell.type === 'stairs') { setBusy(0.4); later(0.36, descend); return }
@@ -387,12 +433,13 @@ function kill(e, delay = 0, how = 'stab') {
   if (!G.enemies.includes(e)) return
   G.enemies = G.enemies.filter((x) => x !== e)
   G.kills++; G.actKills = (G.actKills || 0) + 1
-  const gain = 1 + (G.up.tithe ? 1 : 0)
+  const gain = e.raised ? 0 : 1 + (G.up.tithe ? 1 : 0) // raised dead are not worth farming
   G.favor += gain; G.stats.favorEarned += gain
   if (how === 'lava') G.stats.lava++
   if (how === 'lunge') { G.stats.lunges++; if (G.up.momentum && G.leapCd > 0) G.leapCd-- }
   if (G.up.blood) { G.bloodCount++; if (G.bloodCount % 6 === 0 && G.hp < G.maxHp) { G.hp++; later(delay, () => { const pp = px(G.player.q, G.player.r); parts.text(pp.x, pp.y - 20, '+1 ♥', { color: '#ff7a9a' }) }) } }
-  if (SIM) { SIM.kills.add(e.src); return }
+  if (SIM) { SIM.kills.add(e.src); SIM.hows.push(how); return }
+  bountyKill(how)
   const boss = TYPES[e.type].boss
   if (boss) {
     G.stats.bosses++
@@ -402,7 +449,7 @@ function kill(e, delay = 0, how = 'stab') {
   later(delay, () => {
     parts.burst(p.x, p.y, boss ? 60 : 20, { color: [col, '#fff'], speed: boss ? 340 : 230, life: boss ? 0.9 : 0.5, size: 4 })
     parts.ring(p.x, p.y, { color: col, size: size * (boss ? 3 : 1.25) })
-    parts.text(p.x, p.y - 12, `+${gain}✦`, { color: '#ffd84a', size: 13, vy: -70 })
+    if (gain) parts.text(p.x, p.y - 12, `+${gain}✦`, { color: '#ffd84a', size: 13, vy: -70 })
     shake.add(boss ? 18 : 6); sfx.kill(); buzz(boss ? 120 : 18); freeze(boss ? 0.25 : 0.06)
     if (boss) { sfx.win(); banner('WARDEN FELLED', 'the stairs open') }
   })
@@ -565,11 +612,13 @@ function endTurn() {
   setBusy(t + 0.05)
   if (G.leapCd > 0) G.leapCd--
   if (G.bashCd > 0) G.bashCd--
+  { const B = G.bounty; if (B && B.limit && !B.done && G.turns - G.floorTurn0 > B.limit && G.enemies.length) bountyFail() }
   if (!G.cleared && G.enemies.length === 0 && !G.over) {
     G.cleared = true
     const heal = G.hp < G.maxHp
     if (heal) G.hp++
     G.favor += 2; G.stats.favorEarned += 2
+    bountyClear()
     later(t, () => { const pp = px(G.player.q, G.player.r); parts.text(pp.x, pp.y - 30, heal ? 'CLEARED +1 ♥ +2✦' : 'CLEARED +2✦', { color: '#7dffb0', size: 17 }); sfx.coin() })
   }
   persist()
@@ -611,7 +660,7 @@ function summon(e, t) {
   if (!opts.length) return false
   opts.sort((a, b) => (dist(a, p) <= 1) - (dist(b, p) <= 1))
   const c = opts[0]
-  const m = makeEnemy('foot', c, { stun: 1, born: now + t })
+  const m = makeEnemy('foot', c, { stun: 1, born: now + t, raised: true })
   G.enemies.push(m)
   later(t, () => { const a = px(e.q, e.r), b = px(c.q, c.r); parts.ring(b.x, b.y, { color: TYPES[e.type].color, size: size * 1.4, width: 4 }); parts.burst(a.x, a.y, 12, { color: TYPES[e.type].color, speed: 120, life: 0.4 }); sfx.zap() })
   return true
@@ -754,7 +803,7 @@ function gameOver() {
 }
 function fillStats(el) {
   const s = G.stats
-  const rows = [['Depth', G.depth], ['Kills', G.kills], ['Best combo', s.bestCombo + '×'], ['Lava kills', s.lava], ['Lunge kills', s.lunges], ['Favor earned', s.favorEarned + '✦'], ['Hits taken', s.damage], ['Turns', G.turns]]
+  const rows = [['Depth', G.depth], ['Kills', G.kills], ['Bounties', s.bounties || 0], ['Best combo', s.bestCombo + '×'], ['Lava kills', s.lava], ['Lunge kills', s.lunges], ['Favor earned', s.favorEarned + '✦'], ['Hits taken', s.damage], ['Turns', G.turns]]
   el.innerHTML = rows.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('') + (G.taken.length ? `<span class="wide">${G.taken.join(' · ')}</span>` : '')
 }
 function showWin() {
@@ -902,8 +951,9 @@ function drawEnemy(c, e, ready, pv) {
   c.save(); c.translate(x + jit, y); c.scale(ease.outBack(spawn), ease.outBack(spawn))
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0, s * 0.9, s * 0.9, s * 0.3, 0, 0, 7); c.fill()
   if (e.type === 'warden' && e.charge) { c.translate(0, -2 - Math.abs(Math.sin(now * 14)) * 2) }
+  if (e.raised) c.globalAlpha = 0.8
   enemyShape(c, e, s, e.stun ? '#777' : t.color)
-  c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.45)'; c.stroke()
+  c.lineWidth = 2; c.strokeStyle = e.raised ? '#4fe3cf' : 'rgba(0,0,0,.45)'; c.stroke(); c.globalAlpha = 1
   if (now - e.hitT < 0.12) { c.globalAlpha = 0.85; enemyShape(c, e, s, '#fff'); c.globalAlpha = 1 }
   if (e.maxHp > 1 && e.hp < e.maxHp) { c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-s * 0.5, -s * 0.6); c.lineTo(-s * 0.1, -s * 0.1); c.lineTo(-s * 0.3, s * 0.2); c.lineTo(s * 0.2, s * 0.6); c.stroke() }
   // eyes look at the player
@@ -992,6 +1042,16 @@ function drawHud(c, H, ready) {
   c.font = '12px system-ui'; c.fillStyle = '#9a96b0'
   c.fillText(`${zoneOf(G.depth).name}${G.daily ? ' · daily' : ''}`, V.w - 52, top + 40)
   c.fillText(`${G.kills} kills`, V.w - 52, top + 56)
+  if (G.bounty) {
+    const B = G.bounty
+    let t = `◇ ${bountyText()} · +${B.reward}✦`
+    if (B.limit && !B.done && !B.failed) t += ` (${Math.max(0, B.limit - (G.turns - G.floorTurn0))} left)`
+    if (bountyDef().n > 1 && !B.done) t += ` ${B.n}/${bountyDef().n}`
+    c.textAlign = 'center'; c.font = 'bold 12px system-ui'
+    c.fillStyle = B.done ? '#7dffb0' : B.failed ? '#6a6680' : '#ffd84a'
+    c.fillText(fit(c, B.done ? '✓ ' + t.slice(2) : B.failed ? '✗ ' + t.slice(2) : t, V.w - 40), V.w / 2, top + 76)
+    if (B.failed) { const w = Math.min(c.measureText(t).width, V.w - 40); c.fillRect(V.w / 2 - w / 2, top + 76, w, 1) }
+  }
   // abilities
   const by = V.h - 66
   const ab = [
@@ -1141,5 +1201,5 @@ showTitle()
 // test hooks for tools/lunge-bot.mjs
 window.__lunge = {
   get G() { return G }, get busy() { return !isReady() }, get picking() { return picking }, get altar() { return altarApi },
-  px, planFor, simulate, commit, get last() { return lastAct }, tick(s) { for (let i = 0; i < s * 60; i++) update(1 / 60) }, start, threatMap, TYPES,
+  px, nextFloor, planFor, simulate, commit, get last() { return lastAct }, tick(s) { for (let i = 0; i < s * 60; i++) update(1 / 60) }, start, threatMap, TYPES,
 }

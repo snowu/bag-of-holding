@@ -1,7 +1,9 @@
 // Plays Parry with scripted bots to check the combat rules:
 //  1. timing sweep: parry at fixed offsets from impact → perfect/block/hit bands
 //  2. masher: strike spam must not stun-lock a foe (it gets deflected and hit)
+//  2b. parry / dodge / random spammers must win no duels
 //  3. expert: perfect reads + punishes beat every opponent
+//  4. --human: win rates for a bot with human timing noise
 // Usage: node tools/build.mjs && node tools/parry-bot.mjs
 import { createServer } from 'node:http'
 import { readFileSync, existsSync, statSync } from 'node:fs'
@@ -75,6 +77,31 @@ check(mash.deflected >= 1, 'masher gets deflected')
 check(mash.hitsTaken >= 2, 'masher gets hit back')
 check(mash.mode !== 'won', 'masher cannot win by mashing')
 
+// 2b. spammers: hammer parry, or dodge, or everything at once, and cut whenever they are open
+for (const style of ['parry', 'dodge', 'chaos']) {
+  const r = await run(async ({ ms, style }) => {
+    const G = window.__parry, out = { won: 0, lost: 0, foes: [] }
+    for (const id of ['ronin', 'duelist', 'brute', 'exec', 'twins']) {
+      G.start(false); G.nextDuel(id)
+      const t0 = performance.now()
+      await new Promise((res) => {
+        const iv = setInterval(() => {
+          if (G.mode !== 'duel' || performance.now() - t0 > ms) { clearInterval(iv); res(); return }
+          const f = G.F
+          if (style === 'parry') { G.parry(); if (f.state === 'open' || f.state === 'broken') { G.beginCharge(); G.releaseCharge() } }
+          else if (style === 'dodge') { G.dodge(Math.random() < 0.5 ? 1 : -1); if (f.state === 'open' || f.state === 'broken') { G.beginCharge(); G.releaseCharge() } }
+          else { const k = Math.random(); if (k < 0.4) G.parry(); else if (k < 0.6) G.dodge(k < 0.5 ? 1 : -1); else { G.beginCharge(); G.releaseCharge() } }
+        }, 70)
+      })
+      out.foes.push(id + ':' + G.mode + ' foeHp ' + G.F.hp + '/' + G.F.maxHp + ' hp ' + G.P.hp + ' perfect ' + G.P.totals.perfect + ' block ' + G.P.totals.block)
+      if (G.mode === 'won') out.won++; else out.lost++
+    }
+    return out
+  }, { style }, 25000)
+  console.log(`${style} spammer:`, JSON.stringify(r))
+  check(r.won === 0, `${style} spam wins no duels`)
+}
+
 // 3. expert bot vs every foe
 const foes = ['ronin', 'brute', 'duelist', 'spear', 'twins', 'exec', 'kunoichi', 'saint']
 const expert = await run(async ({ ms, foes }) => {
@@ -103,6 +130,42 @@ const expert = await run(async ({ ms, foes }) => {
   return out
 }, { foes }, 70000)
 for (const [id, r] of Object.entries(expert)) check(r.won && r.hit <= 1, `expert vs ${id}: ${JSON.stringify(r)}`)
+
+// 4. a decent human: ±55ms timing noise, reads red attacks right 80% of the time. Reported, not asserted. Slow: --human
+if (process.argv.includes('--human')) {
+const human = await run(async ({ ms, foes }) => {
+  const G = window.__parry, out = {}
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2 * 0.055
+  for (const id of foes) {
+    let wins = 0
+    for (let n = 0; n < 3; n++) {
+      G.start(false); G.nextDuel(id)
+      let handled = -1, plan = null, cuts = 0, lastOpen = null
+      const t0 = performance.now()
+      await new Promise((res) => {
+        const iv = setInterval(() => {
+          const f = G.F, P = G.P, now = G.nowPrecise()
+          if (G.mode !== 'duel' || performance.now() - t0 > ms) { clearInterval(iv); res(); return }
+          if (f.state === 'windup' && !f.judged && handled !== f.impactAt) {
+            if (!plan || plan.at !== f.impactAt) {
+              const read = Math.random() < 0.8, peril = f.kind === 's' || f.kind === 't'
+              plan = { at: f.impactAt, act: peril === read ? (f.kind === 't' ? 'in' : f.kind === 's' ? 'back' : 'parry') : (peril ? 'parry' : 'back'), off: gauss() - 0.02 }
+            }
+            if (now >= f.impactAt + plan.off - (plan.act === 'parry' ? 0 : 0.08)) { handled = f.impactAt; if (plan.act === 'parry') G.parry(); else G.dodge(plan.act === 'in' ? 1 : -1) }
+            return
+          }
+          if (f.state !== lastOpen) { lastOpen = f.state; cuts = 0 }
+          if ((f.state === 'open' || f.state === 'broken') && P.state === 'idle' && cuts < 2 && Math.random() < 0.15) { cuts++; G.beginCharge(); G.releaseCharge() }
+        }, 4)
+      })
+      if (G.mode === 'won') wins++
+    }
+    out[id] = wins + '/3'
+  }
+  return out
+}, { foes }, 45000)
+console.log('decent human win rate (full HP, single duel):', JSON.stringify(human))
+}
 
 await browser.close(); srv.close()
 process.exit(fails ? 1 : 0)
