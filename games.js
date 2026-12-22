@@ -6,8 +6,8 @@ export const GAMES = [
     "bg": "#0b1016",
     "color": "#ff6b5e",
     "orientation": "portrait",
-    "blurb": "Hex tactics where your weapon decides what a step means. Hold to see the future, then commit.",
-    "tags": "tactics · turn-based"
+    "blurb": "You are a needle inside a sleeping giant. Every step strikes, and your trailing thread is a snare.",
+    "tags": "hex tactics · hold to see the future"
   },
   {
     "id": "carom",

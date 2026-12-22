@@ -2,8 +2,12 @@
 // hold-to-preview, the second tap for wounds, saving and resuming.
 import { harness } from './harness.mjs'
 const h = await harness(); let fails = 0; const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
-const page = await h.open('lunge'); await page.waitForTimeout(300); await page.screenshot({ path: '.shots/lunge-title.png' })
-await page.click('#play'); await page.click('#help-close'); await page.screenshot({ path: '.shots/lunge-arms.png' }); await page.click('#arms-go'); await page.waitForTimeout(900)
+const page = await h.open('lunge'); page.setDefaultTimeout(5000); await page.waitForTimeout(300); await page.screenshot({ path: '.shots/lunge-title.png' })
+await page.click('#play'); await page.waitForTimeout(700); await page.screenshot({ path: '.shots/lunge-lesson.png' })
+// The three lessons, by looking three steps ahead.
+const lessons = await page.evaluate(async () => { const G = __lunge, L = G.L, seen = [], wait = (n) => new Promise((r) => setTimeout(r, n)); for (const end = Date.now() + 22000; Date.now() < end && G.S?.lesson;) { if (G.busy) { await wait(60); continue } const s = G.S; if (!seen.includes(s.lesson)) seen.push(s.lesson); if (s.lesson === 3 && s.turn < 5) { const [q, r] = [[1, 3], [2, 2], [2, 1], [1, 1], [1, 0]][s.turn]; G.perform({ a: 'step', d: L.DIR.findIndex(([x, y]) => x === q - s.me.q && y === r - s.me.r) }); await wait(60); continue } let b = null; const go = (c, n, first) => { for (const x of L.actions(c)) { const d = L.clone(c); L.act(d, x); const v = (d.cleared ? 1000 : 0) + n * 50 + d.me.hp * 20 - d.foes.reduce((t, f) => t + f.hp * 9, 0) + d.foes.reduce((t, f) => t + L.DIR.filter(([q, r]) => L.wall(d, f.q + q, f.r + r) || d.thread.includes(L.key(f.q + q, f.r + r))).length ** 2 - L.dist(f, d.me), 0); if (!b || v > b.v) b = { v, x: first || x }; if (n && !d.cleared && d.me.hp > 0) go(d, n - 1, first || x) } }; go(s, 2); G.perform(b.x); await wait(60) } return [seen, G.S && JSON.stringify([G.S.lesson, G.S.turn, G.S.me, G.S.foes, G.S.thread.map(L.cellOf)])] })
+check(lessons[0].join() === '1,2,3' && await page.isVisible('#arms'), `lessons ${lessons[0].join(', ')} can be finished and lead to the weapons ${lessons[1] || ''}`)
+ await page.screenshot({ path: '.shots/lunge-arms.png' }); await page.click('#arms-go'); await page.waitForTimeout(900)
 let taps = 0, wrong = 0, seen = 0
 for (let i = 0; i < 160 && !(await page.isVisible('#over')); i++) {
   const st = await page.evaluate(() => { const { S, L, P, busy } = __lunge; const c = document.querySelector('#pick:not([hidden]) .choice'); if (c) { c.click(); return { ui: 1 } } if (busy || !S || S.me.hp <= 0) return { wait: 1 }
@@ -15,6 +19,17 @@ for (let i = 0; i < 160 && !(await page.isVisible('#over')); i++) {
 }
 check(taps > 20 && wrong === 0, `${taps} taps, ${wrong} did something other than predicted`)
 // boss rooms and resume
-for (const [d, n] of [[4, 'worm'], [14, 'eye']]) { await page.evaluate((d) => { document.querySelectorAll('.overlay').forEach((o) => { o.hidden = true }); __lunge.start(5); __lunge.S.depth = d; __lunge.L.enter(__lunge.S, 'boss'); __lunge.arrive(); for (let i = 0; i < 4; i++) { const c = __lunge.L.clone(__lunge.S); __lunge.L.act(__lunge.S, { a: 'wait' }) } __lunge.S.me.hp = 5 }, d); await page.waitForTimeout(900); await page.screenshot({ path: `.shots/lunge-${n}.png` }) }
+for (const [d, n] of [[4, 'worm'], [9, 'rival'], [14, 'eye']]) { await page.evaluate((d) => { document.querySelectorAll('.overlay').forEach((o) => { o.hidden = true }); __lunge.start(5); __lunge.S.depth = d; __lunge.L.enter(__lunge.S, 'boss'); __lunge.arrive(); for (let i = 0; i < 4; i++) { const c = __lunge.L.clone(__lunge.S); __lunge.L.act(__lunge.S, { a: 'wait' }) } __lunge.S.me.hp = 5 }, d); await page.waitForTimeout(900); await page.screenshot({ path: `.shots/lunge-${n}.png` }) }
 await page.evaluate(() => { __lunge.perform({ a: 'wait' }) }); await page.waitForTimeout(500); const before = await page.evaluate(() => JSON.stringify(__lunge.S)); await page.reload(); await page.waitForTimeout(300); await page.click('#resume'); check(before === await page.evaluate(() => JSON.stringify(__lunge.S)), 'closing the app mid-fight loses nothing')
+// The story: a memory, the rival's choice, two grafts for a thought, and every ending.
+const set = (d, room, o = {}) => page.evaluate(([d, room, o]) => { const G = __lunge; G.start(77); document.querySelectorAll('.overlay').forEach((e) => { e.hidden = true }); G.S.depth = d; G.L.enter(G.S, room); Object.assign(G.S, o); G.arrive() }, [d, room, o])
+const pick = async (t) => { await page.locator('#pick .choice', { hasText: t }).first().click(); await page.waitForTimeout(60) }
+const st = () => page.evaluate(() => { const S = __lunge.S; return { hp: S.me.hp, mended: S.mended, torn: S.torn, g: S.grafts, taken: S.taken, title: document.querySelector('#pick').hidden ? '' : document.querySelector('#pick-title').textContent } })
+await set(2, 'memory'); await page.waitForTimeout(900); await page.screenshot({ path: '.shots/lunge-memory.png' }); await pick('Mend it'); await pick('Go on'); let q = await st(); check(q.mended === 1 && q.hp === 4 && q.taken, 'mending a memory costs a health and counts')
+await set(7, 'memory'); await page.waitForTimeout(900); await pick('Tear out'); await pick('Go on'); q = await st(); check(q.torn === 1 && q.g.length === 1 && q.taken, 'tearing one out gives a black graft')
+const finish = () => page.evaluate(() => { const G = __lunge; G.L.openExits(G.S); G.cleared() })
+await set(6, 'chase'); await finish(); await page.click('#pick .choice'); await page.waitForTimeout(60); await page.click('#pick .choice'); q = await st(); check(q.g.length === 2 && q.taken, 'catching a thought gives two grafts')
+await set(9, 'boss', { rival: true }); await finish(); check((await st()).title === 'The other needle', 'the rival can be spared or stripped'); await pick('Mend it'); await pick('Go on')
+for (const [m, t, name] of [[3, 0, 'Spring'], [1, 1, 'Morning'], [0, 1, 'A stranger’s house'], [0, 3, 'The new nightmare']]) { await set(14, 'boss', { mended: m, torn: t }); await finish(); check((await st()).title === name, `${m} mended, ${t} torn: ${name}`) }
+await page.screenshot({ path: '.shots/lunge-end.png' }); await pick('Climb out'); check(await page.isVisible('#over'), 'the run ends there')
 await h.done(fails)

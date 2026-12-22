@@ -2,7 +2,7 @@
   "id": "/carry-on/lunge/",
   "name": "Lunge",
   "short_name": "Lunge",
-  "description": "Hex tactics where your weapon decides what a step means. Hold to see the future, then commit.",
+  "description": "You are a needle inside a sleeping giant. Every step strikes, and your trailing thread is a snare.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

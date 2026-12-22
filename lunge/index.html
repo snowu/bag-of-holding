@@ -37,7 +37,7 @@
 <div id="bar" hidden></div>
 <div class="overlay" id="title">
   <h1>Lunge</h1>
-  <p>A giant has slept under the valley for a thousand years, and now it is having a nightmare. You are the needle. Go in and wake it.</p>
+  <p>A giant has slept under the valley for a thousand years, and now it is having a nightmare. You are the needle. Go in, sew what you can, and wake it.</p>
   <p class="sub" id="best"></p>
   <button class="btn" id="resume" hidden>Continue</button>
   <button class="btn" id="play">Go under the skin</button>
@@ -47,16 +47,17 @@
 <div class="overlay tall" id="arms" hidden><h2>Take two</h2><p>Your weapon decides what a step does.</p><div class="weapons" id="arms-list"></div><button class="btn ghost" id="night" hidden></button><p class="sub" id="rules" style="margin:0"></p><button class="btn" id="arms-go" disabled>Pick two</button></div>
 <div class="overlay" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div class="choices" id="pick-list"></div></div>
 <div class="overlay" id="over" hidden><h2 id="over-title"></h2><p id="over-text"></p><button class="btn" id="again">Go again</button><button class="btn ghost" id="to-title">Title</button></div>
-<div class="overlay" id="help" hidden>
+<div class="overlay tall" id="help" hidden>
   <h2>There is no attack button</h2>
   <div class="choices">
     <div class="choice"><b>Every step is a strike</b>Tap a tile beside you. The weapon in your hand decides what that step hits: ahead, behind, to the side, or on the way past.</div>
     <div class="choice"><b>Hold to see the future</b>Press and hold any tile to see exactly what will happen: hits, kills, wounds, and where they strike next. Slide away to change your mind.</div>
     <div class="choice"><b>Red means next</b>Creatures declare a tile, then strike it after your next move. Be elsewhere, or leave one of them standing in it.</div>
-    <div class="choice"><b>Swapping is free</b>Two weapons, one step. Swap whenever you like, without using your turn. Tap yourself to wait.</div>
-    <div class="choice"><b>Focus and Arts</b>Kills give focus. Three focus buys the Art of the weapon you are holding.</div>
+    <div class="choice"><b>Your thread is a snare</b>You trail 9 tiles of thread. If it and the walls cut off up to 12 tiles with something inside, it pulls tight: 3 damage and a stun to everything caught, 1 to anything standing on the line.</div>
+    <div class="choice"><b>Cross-stitch</b>Swapping weapons is free. Hitting something with the other weapon from last time deals 1 more: look for the gold ✕.</div>
+    <div class="choice"><b>Focus and Arts</b>Kills and pulls give focus. Three focus buys the Art of the weapon in your hand. Tap yourself to wait.</div>
   </div>
-  <button class="btn" id="help-close">Got it</button>
+  <button class="btn" id="help-close">Got it</button><button class="btn ghost" id="lessons">Play the lessons</button>
 </div>
 <script type="module" src="game.js"></script>
 </body>
