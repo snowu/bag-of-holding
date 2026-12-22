@@ -18,6 +18,14 @@
 #hist { display: flex; align-items: flex-end; gap: 3px; height: 74px; width: min(320px, 86vw); border-bottom: 1px solid #ffffff40; }
 #hist i { flex: 1; background: #ffb45c; border-radius: 3px 3px 0 0; min-height: 1px; }
 #hist i.p { background: #8ff0c0; }
+.strip { display: block; width: 100%; height: 18px; margin: 5px 0 3px; }
+.hear { float: right; clear: right; font: 600 12px system-ui; color: #ffe6b0; border: 1px solid #ffe6b060; border-radius: 99px; padding: 4px 10px; margin: 3px 0 0 8px; }
+.choice b { overflow-wrap: anywhere; }
+#map p { font-size: 14px; }
+#map-kit { line-height: 1.6; }
+#hist[hidden] { display: none; }
+#pick { justify-content: safe center; }
+#pick.peek { justify-content: flex-end; background: linear-gradient(transparent 38%, #120a19e8 58%); backdrop-filter: none; padding-bottom: 40px; }
 #tap { width: 190px; height: 190px; border-radius: 50%; border: 3px solid #ffb45c; background: #ffb45c22; color: #fff; font: 700 20px system-ui; touch-action: none; }
 #tap:active { background: #ffb45c66; }
 </style>
@@ -28,24 +36,26 @@
 <button class="mute" id="mute" aria-label="Sound">🔊</button>
 <div class="overlay" id="title">
   <h1>Parry</h1>
-  <p>Every duel is a song. They play a phrase in steel. Parry it back, beat for beat, then cut your own bar into the music.</p>
+  <p>Every duel is a song. Parry theirs, steal the best of it, and play it back at the next one.</p>
   <p class="sub" id="best"></p>
   <button class="btn" id="resume" hidden>Continue</button>
   <button class="btn" id="play">Take the stage</button>
+  <button class="btn ghost" id="songs" hidden>Your songs</button>
   <div class="row"><button class="btn ghost" id="how" style="min-width:140px">How to play</button><button class="btn ghost" id="cal" style="min-width:140px">Fix my timing</button></div>
   <button class="btn ghost" id="install" hidden>Install app</button>
 </div>
-<div class="overlay" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div id="hist" hidden></div><p class="sub" id="hist-text"></p><div class="choices" id="pick-list"></div></div>
-<div class="overlay" id="pause" hidden><h2>Fermata</h2><p>The band is holding the note. You will get a count-in, and the round starts over.</p><button class="btn" id="unpause">Play on</button><button class="btn ghost" id="quit">Leave the stage</button></div>
+<div class="overlay tall" id="map" hidden><h2 id="map-title"></h2><p id="map-text"></p><p id="map-state"></p><div id="map-host"></div><p class="sub" id="map-kit"></p></div>
+<div class="overlay" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div class="choices" id="pick-list"></div><div id="hist" hidden></div><p class="sub" id="hist-text"></p></div>
+<div class="overlay" id="pause" hidden><h2>Fermata</h2><p>The band is holding the note. You will get a count-in, and the round starts over. If you leave, the night waits for you at the door of this duel.</p><button class="btn" id="unpause">Play on</button><button class="btn ghost" id="quit">Leave the stage</button></div>
 <div class="overlay" id="calib" hidden><h2>Fix my timing</h2><p>Tap the circle along with the clicks. Eight taps is enough. Use the headphones you will play with: Bluetooth lags.</p><button id="tap">Tap</button><p id="cal-text"></p><button class="btn" id="cal-done">Done</button></div>
-<div class="overlay" id="help" hidden>
-  <h2>Four bars to a round</h2>
+<div class="overlay tall" id="help" hidden>
+  <h2>Every duel is a song</h2>
   <div class="choices">
-    <div class="choice"><b>1 · Listen</b>The hand sweeps the ring once while they play. Amber circles are your left thumb, blue diamonds your right.</div>
-    <div class="choice"><b>2 · Parry</b>The same phrase comes at you. Tap each side on its beat. Tapping at nothing lets the next blow on that side through, so mashing gets you cut to ribbons.</div>
-    <div class="choice"><b>3 · Plan</b>Clean parries earn cuts. See which steps they guard, and what you did last time: they remember.</div>
-    <div class="choice"><b>4 · Cut</b>Your bar. Tap a rhythm of your own through the open steps, on the grid. Off the beat, and the riposte falls apart.</div>
-    <div class="choice"><b>Shape it</b>Alternate hands, run three steps together, or land the last step of the bar for bonus damage. Your rhythm comes back in the music.</div>
+    <div class="choice"><b>1 · Listen</b>The hand sweeps the ring while they play. Amber circles are your left thumb, blue diamonds your right.</div>
+    <div class="choice"><b>2 · Parry</b>The same phrase comes at you. Tap each side on its beat. Tapping at nothing lets the next blow through, so mashing gets you cut to ribbons.</div>
+    <div class="choice"><b>3 · Choose, then cut</b>Clean parries give you breath. Spend it on your own rhythm, or save it for a riff. Red steps are guarded.</div>
+    <div class="choice"><b>Steal their songs</b>Answer a phrase flawlessly, half of it perfect, and you can keep it as a riff. Each one keeps the manners of whoever wrote it.</div>
+    <div class="choice"><b>Tap along</b>When the ring says <i style="float:none">Again</i>, you know the tune. Play it with them. Miss no more than one note and the blows never come.</div>
   </div>
   <button class="btn" id="help-close">Got it</button>
 </div>

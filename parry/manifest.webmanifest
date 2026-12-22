@@ -2,7 +2,7 @@
   "id": "/carry-on/parry/",
   "name": "Parry",
   "short_name": "Parry",
-  "description": "Every duel is a song. They play a phrase in steel, you parry it back, and your riposte joins the music.",
+  "description": "Every duel is a song. Parry theirs, steal the best of it, and play it back at the next one. One night, three acts, three endings.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

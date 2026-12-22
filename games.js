@@ -33,8 +33,8 @@ export const GAMES = [
     "bg": "#160d1f",
     "color": "#ff8a5c",
     "orientation": "portrait",
-    "blurb": "Every duel is a song. They play a phrase in steel, you parry it back, and your riposte joins the music.",
-    "tags": "rhythm duels · headphones welcome"
+    "blurb": "Every duel is a song. Parry theirs, steal the best of it, and play it back at the next one. One night, three acts, three endings.",
+    "tags": "rhythm roguelike · headphones welcome"
   },
   {
     "id": "red-eye",

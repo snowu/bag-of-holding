@@ -7,7 +7,7 @@ Five offline, installable games. Play: https://snowu.github.io/carry-on/
 | Lunge | hex tactics; every step strikes, and your thread is a snare | `lunge/sim.js`, `lunge/story.js` | `lunge-bot`, `lunge-rooms`, `lunge-ui` |
 | Carom | billiards roguelike | in `carom/game.js` | `carom-bot` |
 | Threefold | tactics beside your own past selves | `threefold/sim.js` (with a solver), `threefold/run.js` (the climb) | `threefold-rooms`, `threefold-bot` |
-| Parry | rhythm duels, each one a generated song | `parry/duel.js` | `parry-bot`, `parry-ui` |
+| Parry | rhythm roguelike: steal phrases from each duel and play them at the next | `parry/duel.js`, `parry/run.js` | `parry-bot`, `parry-ui` |
 | Red-Eye | time-loop story | `red-eye/story.js` | `redeye-bot`, `redeye-ui` |
 
 No build step for the games. `node tools/assets.mjs` regenerates manifests, icons and `games.js` from `tools/games.mjs`. `node tools/build.mjs` writes `_site/` with a service worker that precaches everything. `node tools/smoke.mjs [id]` pokes a game at random and fails on any error. `node tools/offline.mjs` cuts the network and opens every game. The bots live in `tools/`; the `-ui` ones and the Carom and Threefold bots need a build first. CI builds and deploys to Pages on every push to main.

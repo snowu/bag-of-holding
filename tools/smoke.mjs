@@ -25,7 +25,7 @@ const shotDir = '/tmp/claude-0/s/478532320676/scratchpad/shots'
 if (shots) mkdirSync(shotDir, { recursive: true })
 const browser = await chromium.launch()
 let failed = 0
-for (const g of GAMES.filter((g) => !only.length || only.includes(g.id))) {
+await Promise.all(GAMES.filter((g) => !only.length || only.includes(g.id)).map(async (g) => { // all at once
   const ctx = await browser.newContext({ viewport: g.orientation === 'landscape' ? { width: 800, height: 380 } : { width: 390, height: 780 }, hasTouch: true })
   const page = await ctx.newPage()
   const errors = []
@@ -52,6 +52,6 @@ for (const g of GAMES.filter((g) => !only.length || only.includes(g.id))) {
   console.log(`${g.id}: ${errors.length ? 'FAIL' : 'ok'}`)
   if (errors.length) { failed++; console.log(errors.slice(0, 5).join('\n---\n')) }
   await ctx.close()
-}
+}))
 await browser.close(); server.close()
 process.exit(failed ? 1 : 0)
