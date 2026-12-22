@@ -28,6 +28,14 @@
 #bar .self b { color: var(--c); }
 #bar .go { background: #e8dfc8; color: #14162a; border: 0; }
 #bar .go small { color: #5b5a63; }
+#title { justify-content: flex-end; }
+.crew { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(420px, 94vw); }
+.crew button { text-align: left; padding: 10px 11px; border-radius: 13px; border: 1.5px solid #ffffff1f; background: #ffffff0a; color: #c9c6dc; font: 400 12.5px/1.35 system-ui; }
+.crew button b { display: block; font-size: 16px; color: var(--c); }
+.crew button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); color: #fff; }
+.crew button:disabled { opacity: .4; }
+.choice:disabled { opacity: .4; }
+#late-rules { margin: 0; }
 </style>
 </head>
 <body>
@@ -44,18 +52,22 @@
   <div class="row"><button class="btn ghost" id="daily" style="min-width:140px">Daily climb</button><button class="btn ghost" id="how" style="min-width:140px">How to play</button></div>
   <button class="btn ghost" id="install" hidden>Install app</button>
 </div>
-<div class="overlay" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div class="choices" id="pick-list"></div></div>
+<div class="overlay tall" id="crew" hidden><h2>Who climbs?</h2><p>Pick three. You will be all of them.</p><div class="crew" id="crew-list"></div><button class="btn ghost" id="late" hidden></button><p class="sub" id="late-rules"></p><button class="btn" id="crew-go">Climb</button></div>
+<div class="overlay tall" id="map" hidden><h2 id="map-title"></h2><p id="map-text"></p><div id="map-host"></div><p class="sub" id="map-crew"></p></div>
+<div class="overlay tall" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div class="choices" id="pick-list"></div></div>
 <div class="overlay" id="over" hidden><h2 id="over-title"></h2><p id="over-text"></p><button class="btn" id="again">Climb again</button><button class="btn ghost" id="to-title">Title</button></div>
-<div class="overlay" id="help" hidden>
+<div class="overlay tall" id="help" hidden>
   <h2>One minute, three times</h2>
   <div class="choices">
-    <div class="choice"><b>You have a handful of beats</b>Tap a neighbouring tile to step or strike. Tap yourself to wait. Hold a tile first to see what that beat would do.</div>
-    <div class="choice"><b>Then time rewinds</b>Pick another self and live the same minute again. The self you already played repeats every move beside you.</div>
-    <div class="choice"><b>But the room can change</b>Enemies chase whoever is nearest. Draw one away and you can save a past self that died, or ruin a strike it was counting on.</div>
-    <div class="choice"><b>Red tiles are promises</b>Blows land one beat after they are raised, on whoever stands there. Enemies included.</div>
-    <div class="choice"><b>Undo is free</b>Take back any beat of the current loop. Fail all three loops and a candle goes out. Every room has been solved by the tower itself, so there is always a way.</div>
+    <div class="choice"><b>Play a loop</b>Tap a neighbouring tile to step or strike, yourself to wait. Hold a tile to see what that beat would do, to everyone.</div>
+    <div class="choice"><b>Rewind, and help yourself</b>Send another self into the same minute. The ones you already played repeat their moves beside you. Dotted lines show where they are headed.</div>
+    <div class="choice"><b>Chords</b>Two selves hitting the same enemy on the same beat hit harder.</div>
+    <div class="choice"><b>Red tiles are promises</b>A raised blow lands one beat later on whoever stands there. Enemies included.</div>
+    <div class="choice"><b>Undo is free, loops are not</b>Take back any beat of the loop you are in, or tap the timeline to jump back. If three loops are not enough, a candle buys one self another go.</div>
+    <div class="choice"><b>There is always a way</b>The tower has solved every room before you see it. Match its number of selves for extra sand.</div>
   </div>
-  <button class="btn" id="help-close">Begin</button>
+  <button class="btn" id="help-close">Close</button>
+  <button class="btn ghost" id="lessons">Play the lessons</button>
 </div>
 <script type="module" src="game.js"></script>
 </body>

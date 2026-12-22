@@ -2,7 +2,7 @@
   "id": "/carry-on/threefold/",
   "name": "Threefold",
   "short_name": "Threefold",
-  "description": "Fight every room three times at once. Time rewinds, your past self replays, and you fight beside it.",
+  "description": "Three of you, one minute. Hold a gate for yourself, ring bells with yourself, hand yourself the fire.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

@@ -1,33 +1,51 @@
-// Climbs the tower by feeding each room the solver's own answer through the real
-// UI, so a win proves the game and the rules agree. Also checks undo and failing.
+// Plays Threefold through its real page: the lessons, then a whole climb using the
+// tower's own answers, closing the app mid-room, running out of loops, and dying.
 import { harness } from './harness.mjs'
 const h = await harness(); let fails = 0
 const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
-const page = await h.open('threefold')
-await page.screenshot({ path: '.shots/three-title.png' })
-await page.click('#play'); await page.click('#help-close')
-const click = (sel) => page.evaluate((s) => document.querySelector(s)?.click(), sel)
-const pars = []; let shots = 0
-for (let guard = 0; guard < 400; guard++) {
-  const st = await page.evaluate(() => ({ phase: __three.phase, pick: !document.querySelector('#pick').hidden, n: document.querySelectorAll('#pick-list .choice').length, over: !document.querySelector('#over').hidden, floor: __three.R.floor }))
-  if (st.over) break
-  if (st.pick) { if (st.n) { if (st.floor === 3) await page.screenshot({ path: `.shots/three-pick.png` }); await click('#pick-list .choice') } else await page.waitForTimeout(80); continue }
+const page = await h.open('threefold'); const shot = (n) => page.screenshot({ path: `.shots/three-${n}.png` })
+await shot('title')
+const solve = () => page.evaluate(() => {
+  const L = __three, w = L.G.way || L.T.solve(L.G.room, L.R.crew, 80, 3); if (!w) return null
+  w.order.forEach((a, k) => { if (k < L.G.order.length) return; L.choose(a); if (!k) { L.commit('w'); L.tick(0.4); L.undo() } for (const x of w.recs[k]) { if (L.phase !== 'play') break; L.commit(x); L.tick(0.3) } if (k < w.order.length - 1) { L.tick(3); L.doRewind(); L.tick(2) } })
+  return { par: w.selves, phase: L.phase, goal: L.G.room.goal }
+})
+const past = async () => { await page.waitForFunction(() => __three.phase === 'replay', { timeout: 4000 }); await page.evaluate(() => __three.skipReplay()) }
+await page.click('#play')
+for (let i = 0; i < 3; i++) { if (!i) await shot('lesson'); const r = await solve(); check(r?.phase === 'won', `lesson ${i + 1} done with ${r?.par}`); await past() }
+check(await page.isVisible('#crew'), 'lessons lead to picking a crew'); await shot('crew'); await page.click('#crew-go')
+const seen = {}, pars = []; let resumed = false, movie = false, guard = 0
+for (; guard < 200; guard++) {
+  const st = await page.evaluate(() => ({ phase: __three.phase, act: __three.R?.act }))
+  if (st.phase === 'over') break
+  if (st.phase === 'map') {
+    if (!seen['map' + st.act]) { seen['map' + st.act] = 1; await page.waitForTimeout(150); await shot('map' + st.act) }
+    await page.evaluate((seen) => { const n = [...document.querySelectorAll('#map-host .open')], T = (e) => __three.R.map[+e.dataset.l][+e.dataset.i].type; const e = n.find((x) => !seen[T(x)]) || n[Math.floor(Math.random() * n.length)]; e.dispatchEvent(new MouseEvent('click', { bubbles: true })) }, seen); await page.waitForTimeout(30); continue
+  }
+  if (st.phase === 'shop' || st.phase === 'prize') { const s = st.phase; if (!seen[s]) { seen[s] = 1; await shot(s) } await page.evaluate(() => { const b = [...document.querySelectorAll('#pick-list .choice:not(:disabled)')]; b[Math.floor(Math.random() * b.length)].click() }); continue }
   if (st.phase === 'choose') {
-    const r = await page.evaluate(() => {
-      const L = __three, w = L.G.way; if (!w) return null
-      w.order.forEach((a, k) => { L.choose(a); if (k === 0) { L.commit('w'); L.tick(0.4); L.undo() } for (const x of w.recs[k]) { if (L.phase !== 'play') break; L.commit(x); L.tick(0.3) } if (k < w.order.length - 1) { L.tick(3); L.doRewind(); L.tick(2) } })
-      return { par: w.selves, phase: L.phase, floor: L.R.floor }
-    })
-    check(r && r.phase === 'won', `landing ${r?.floor + 1}: solved with ${r?.par}`); if (!r || r.phase !== 'won') break
-    pars.push(r.par); if ((r.floor === 4 || r.floor === 8 || r.floor === 5) && shots++ < 3) await page.screenshot({ path: `.shots/three-${r.floor}.png` })
-    await page.waitForTimeout(950)
-  } else await page.waitForTimeout(60)
+    const r = await solve(); if (r?.phase !== 'won') { check(false, `act ${st.act + 1} ${r?.goal} not solved: ${JSON.stringify(r)}`); break }
+    pars.push(r.par); seen[r.goal] = (seen[r.goal] || 0) + 1
+    if (!movie && r.par > 1) { movie = true; await page.waitForFunction(() => __three.replay?.k > 2, { timeout: 5000 }); await shot('replay'); await page.waitForFunction(() => __three.phase === 'prize', { timeout: 9000 }); check(true, 'the finished minute replays and leads to the prize') } else await past()
+    if (!resumed && pars.length === 3) { resumed = true; const s = await page.evaluate(() => __three.R.sand); await page.reload(); await page.click('#resume'); check(await page.evaluate((s) => __three.phase === 'prize' && __three.R.sand === s, s), 'closing the app on the prize keeps it, once') }
+    continue
+  }
+  await page.waitForTimeout(40)
 }
-check((await page.textContent('#over-title')).includes('Midnight'), `tower climbed, selves per room ${pars.join('')}`)
-// waste every loop: a candle must go out, and the tower's way can be watched
-await page.click('#again'); await page.waitForFunction(() => __three.phase === 'choose')
-await page.evaluate(() => { const L = __three; for (const a of L.R.roster) { L.choose(a); for (let i = 0; i < 9 && L.phase === 'play'; i++) { L.commit('m2'); L.tick(0.3) } L.tick(2); if (L.phase === 'ended') { L.doRewind(); L.tick(2) } } })
-check(await page.evaluate(() => __three.R.candles) === 2, 'three wasted loops cost one candle')
-await page.evaluate(() => { document.querySelectorAll('#pick-list .choice')[1].click(); __three.tick(9) }); await page.waitForTimeout(1500)
-check(await page.evaluate(() => __three.phase === 'choose' || __three.phase === 'doors'), 'watching the answer leads to a new room')
+check((await page.textContent('#over-title')).includes('Midnight'), `climbed the tower · selves used ${pars.join('')} · ${Object.entries(seen).filter(([k]) => ['slay', 'bells', 'flame', 'boss'].includes(k)).map(([k, v]) => k + ' ' + v).join(', ')}`); await shot('win')
+check(await page.evaluate(() => JSON.parse(localStorage.getItem('carry-on:threefold-2:late'))) === 1, 'winning opens the first late hour')
+// a losing climb
+await page.click('#again'); await page.click('#crew-go'); await page.evaluate(() => document.querySelector('#map-host .open').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await page.waitForFunction(() => __three.phase === 'choose')
+const waste = () => page.evaluate(() => { const L = __three; for (const a of L.R.crew) { if (L.phase !== 'choose') break; L.choose(a); for (let i = 0; i < 9 && L.phase === 'play'; i++) { L.commit('m2'); L.tick(0.3) } L.tick(3); L.doRewind(); L.tick(2) } })
+await page.evaluate(() => { const L = __three; L.choose('edge'); L.commit('m0'); L.tick(0.3); L.commit('m0'); L.tick(0.3) }); const mid = await page.evaluate(() => JSON.stringify([__three.R.room.cur, [...__three.G.view.foes.map((f) => [f.x, f.y])]]))
+await page.reload(); await page.click('#resume'); check(await page.evaluate(() => JSON.stringify([__three.R.room.cur, [...__three.G.view.foes.map((f) => [f.x, f.y])]])) === mid, 'closing the app mid-loop loses nothing')
+await page.evaluate(() => { __three.undo(); __three.undo(); __three.undo() }); await waste(); check(await page.evaluate(() => __three.phase) === 'failed', 'three loops spent'); await shot('failed')
+const pick = (i) => page.evaluate((i) => document.querySelectorAll('#pick-list .choice')[i].click(), i)
+await pick(1); check(await page.evaluate(() => __three.R.candles === 3 && __three.phase === 'play' && __three.G.cur.i === 1), 'reliving the second self costs a candle')
+await page.evaluate(() => { for (let i = 0; i < 9 && __three.phase === 'play'; i++) { __three.commit('m2'); __three.tick(0.3) } __three.tick(3); __three.doRewind(); __three.tick(2) }); check(await page.evaluate(() => __three.phase === 'failed' && __three.G.order.length === 3), 'and fails back to the same choice')
+await pick(4); check(await page.evaluate(() => __three.phase === 'replay' || __three.G.order.length === 1), 'the tower can go first, or show its way')
+if (await page.evaluate(() => __three.phase === 'replay')) { await page.evaluate(() => __three.skipReplay()); check(await page.evaluate(() => __three.phase === 'map'), 'watching moves you on') }
+await page.evaluate(() => { __three.R.candles = 0; if (__three.phase === 'map') document.querySelector('#map-host .open').dispatchEvent(new MouseEvent('click', { bubbles: true })) }); 
+for (let i = 0; i < 6; i++) { await page.waitForFunction(() => ['choose', 'shop'].includes(__three.phase)); if (await page.evaluate(() => __three.phase === 'choose')) break; await page.evaluate(() => [...document.querySelectorAll('#pick-list .choice')].at(-1).click()); await page.evaluate(() => document.querySelector('#map-host .open').dispatchEvent(new MouseEvent('click', { bubbles: true }))) }
+await waste(); check(await page.isVisible('#over'), 'with no candles left the climb ends')
 await h.done(fails)

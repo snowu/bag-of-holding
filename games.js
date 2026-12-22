@@ -24,8 +24,8 @@ export const GAMES = [
     "bg": "#10121f",
     "color": "#7fe3d0",
     "orientation": "portrait",
-    "blurb": "Fight every room three times at once. Time rewinds, your past self replays, and you fight beside it.",
-    "tags": "time-loop tactics · undo any move"
+    "blurb": "Three of you, one minute. Hold a gate for yourself, ring bells with yourself, hand yourself the fire.",
+    "tags": "time-loop tactics · every room solvable"
   },
   {
     "id": "parry",

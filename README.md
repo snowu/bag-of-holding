@@ -6,7 +6,7 @@ Five offline, installable games. Play: https://snowu.github.io/carry-on/
 |---|---|---|---|
 | Lunge | hex tactics; your weapon decides what a step means | `lunge/sim.js` | `lunge-bot`, `lunge-ui` |
 | Carom | billiards roguelike | in `carom/game.js` | `carom-bot` |
-| Threefold | tactics beside your own past selves | `threefold/sim.js` (with a solver) | `threefold-bot` |
+| Threefold | tactics beside your own past selves | `threefold/sim.js` (with a solver), `threefold/run.js` (the climb) | `threefold-rooms`, `threefold-bot` |
 | Parry | rhythm duels, each one a generated song | `parry/duel.js` | `parry-bot`, `parry-ui` |
 | Red-Eye | time-loop story | `red-eye/story.js` | `redeye-bot`, `redeye-ui` |
 
