@@ -3,95 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0e0c16">
+<meta name="theme-color" content="#1a0b12">
 <title>Lunge</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="../shared/ui.css">
 <style>
-:root { --bg: #0e0c16; --accent: #3d8bff; }
-.oaths { display: grid; gap: 8px; width: min(420px, 100%); }
-.oath { appearance: none; text-align: left; border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #ddd;
-  border-radius: 12px; padding: 9px 12px; font: 13px/1.3 system-ui, sans-serif; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; cursor: pointer; }
-.oath b { font-size: 16px; color: #fff; grid-column: 1; }
-.oath span { grid-column: 1; color: #aaa; }
-.oath i { grid-column: 2; grid-row: 1 / 3; align-self: center; font-style: normal; color: #8fd3ff; font-size: 12px; }
-.oath.sel { border-color: #3d8bff; background: rgba(61,139,255,.18); }
-.oath:disabled { opacity: .4; }
-.cost { float: right; color: #ffd84a; font-weight: 700; }
-.choice.taken { opacity: .55; border-color: #7dffb0; }
-.stats { display: grid; grid-template-columns: auto auto; gap: 4px 18px; font-size: 14px; color: #aaa; text-align: left; }
-.stats b { color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
-.stats .wide { grid-column: 1 / 3; color: #ffd84a; font-size: 13px; text-align: center; margin-top: 4px; }
-.unlock { color: #7dffb0; font-weight: 700; }
-.foes { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; text-align: left; font-size: 13px; color: #bbb; width: min(460px, 100%); }
-.foes b { white-space: nowrap; }
+:root { --bg: #1a0b12; --accent: #d1495b; }
+.overlay { background: rgba(26, 11, 18, .86); }
+#title { background: linear-gradient(rgba(26,11,18,.1), rgba(26,11,18,.94) 58%); backdrop-filter: none; -webkit-backdrop-filter: none; justify-content: flex-end; padding-bottom: 36px; }
+.overlay h1 { font-size: clamp(58px, 20vw, 100px); font-weight: 900; font-style: italic; letter-spacing: -.05em; color: #fff0dc; }
+.choice b i { float: right; font: 600 13px system-ui; color: #ffc6a8; }
+.choice small { color: #d9a9b0; }
+.weapons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(380px, 94vw); }
+.weapons button { text-align: left; border: 1.5px solid #ffffff22; background: #ffffff0a; border-radius: 12px; color: #fff; padding: 9px 11px; font: 400 12px/1.35 system-ui; min-height: 74px; }
+.weapons button b { display: block; font-size: 15px; color: var(--c); }
+.weapons button.on { background: color-mix(in srgb, var(--c) 24%, transparent); border-color: var(--c); }
+#bar { position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 8px; padding: 0 12px; z-index: 5; max-width: 480px; margin: 0 auto; }
+#bar[hidden] { display: none; }
+#bar button { min-height: 64px; border-radius: 14px; border: 1.5px solid #ffffff22; background: #ffffff0c; color: #cdb3b8; font: 700 15px/1.2 system-ui; padding: 6px; }
+#bar button small { display: block; font-weight: 400; font-size: 11px; margin-top: 3px; }
+#bar button.on { background: var(--c); color: #1a0b12; border-color: transparent; }
+#bar .art { border-color: #ffd76a88; color: #ffd76a; }
+#bar .art.on { background: #ffd76a; }
+#bar button:disabled { opacity: .4; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<a class="home" href="../">⌂</a>
-<button class="mute" id="mute">🔊</button>
-
+<a class="home" href="../" aria-label="All games">⌂</a>
+<button class="mute" id="mute" aria-label="Sound">🔊</button>
+<div id="bar" hidden></div>
 <div class="overlay" id="title">
-  <h1>LUNGE</h1>
-  <p>A spear, a shield and a hex-shaped hole full of monsters. Every move is an attack. Hold any tile to see exactly what it will do.</p>
+  <h1>Lunge</h1>
+  <p>A giant has slept under the valley for a thousand years, and now it is having a nightmare. You are the needle. Go in and wake it.</p>
   <p class="sub" id="best"></p>
-  <div class="oaths" id="oaths"></div>
-  <button class="btn" id="continue-run" hidden>Continue</button>
-  <button class="btn" id="play">Dive</button>
-  <button class="btn ghost" id="daily">Daily dive</button>
-  <button class="btn ghost" id="how">How to play</button>
+  <button class="btn" id="resume" hidden>Continue</button>
+  <button class="btn" id="play">Go under the skin</button>
+  <div class="row"><button class="btn ghost" id="daily" style="min-width:140px">Daily dive</button><button class="btn ghost" id="how" style="min-width:140px">How to play</button></div>
   <button class="btn ghost" id="install" hidden>Install app</button>
 </div>
-
+<div class="overlay" id="arms" hidden><h2>Take two</h2><p>Your weapon decides what a step does.</p><div class="weapons" id="arms-list"></div><button class="btn ghost" id="night" hidden></button><button class="btn" id="arms-go" disabled>Pick two</button></div>
+<div class="overlay" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div class="choices" id="pick-list"></div></div>
+<div class="overlay" id="over" hidden><h2 id="over-title"></h2><p id="over-text"></p><button class="btn" id="again">Go again</button><button class="btn ghost" id="to-title">Title</button></div>
 <div class="overlay" id="help" hidden>
-  <h2>How to play</h2>
+  <h2>There is no attack button</h2>
   <div class="choices">
-    <div class="choice"><b>Hold to preview</b>Press any tile and keep holding: the board shows who dies (✖), who gets cracked or stunned, where you land, and whether you'll be hit there. Release to do it, slide off the board to cancel. A quick tap that would cost a heart asks for a second tap.</div>
-    <div class="choice"><b>Move = attack</b>Step <i>toward</i> an enemy with one empty tile between you to <b>lunge</b> it. Step so an enemy stays next to you to <b>stab</b> it. Do both in one step for combos.</div>
-    <div class="choice"><b>Leap · Bash · Throw</b>Tap a tile 2 away to leap: everything you land next to is stunned. Tap a neighbouring enemy to bash it one tile — into lava it dies, into another enemy both are stunned. Tap an enemy in a straight line to throw your spear, then walk over it to pick it up.</div>
-    <div class="choice"><b>Read the red</b>Red tiles get hit on the enemies' turn, dashed lines show who's aiming at you. Enemies only ever attack what the red showed.</div>
-    <div class="choice"><b>Favor ✦</b>Kills, combos, clean floors, full clears and each floor's ◇ bounty earn favor. The preview tells you when a move completes the bounty. Spend it at golden altars on blessings, or to mend. Every 6th depth a Warden guards the stairs. The Ember waits at depth 12.</div>
-  </div>
-  <div class="foes">
-    <b style="color:#ff4d5e">■ Footman</b><span>Hits you when it starts next to you.</span>
-    <b style="color:#7bd66b">▲ Archer</b><span>Shoots straight lines 2–5 away. Reloads.</span>
-    <b style="color:#9fb0d6">■ Brute</b><span>Two hits to kill. Slow.</span>
-    <b style="color:#ffae3d">● Bomber</b><span>Bomb lands on you, blows 2 turns later.</span>
-    <b style="color:#c07bff">◆ Wizard</b><span>Beam along a line 2–5 away.</span>
-    <b style="color:#ff8fd0">▼ Hound</b><span>Pounces from 2 tiles when charged.</span>
-    <b style="color:#4fe3cf">✶ Warlock</b><span>Raises footmen. Kill it first.</span>
-    <b style="color:#ffcf5a">⬢ Warden</b><span>Boss. Raises its hammer, then slams all around it. Bash or leap to cancel.</span>
+    <div class="choice"><b>Every step is a strike</b>Tap a tile beside you. The weapon in your hand decides what that step hits: ahead, behind, to the side, or on the way past.</div>
+    <div class="choice"><b>Hold to see the future</b>Press and hold any tile to see exactly what will happen: hits, kills, wounds, and where they strike next. Slide away to change your mind.</div>
+    <div class="choice"><b>Red means next</b>Creatures declare a tile, then strike it after your next move. Be elsewhere, or leave one of them standing in it.</div>
+    <div class="choice"><b>Swapping is free</b>Two weapons, one step. Swap whenever you like, without using your turn. Tap yourself to wait.</div>
+    <div class="choice"><b>Focus and Arts</b>Kills give focus. Three focus buys the Art of the weapon you are holding.</div>
   </div>
   <button class="btn" id="help-close">Got it</button>
 </div>
-
-<div class="overlay" id="altar" hidden>
-  <h2>Altar</h2>
-  <p id="altar-favor"></p>
-  <div class="choices" id="altar-choices"></div>
-  <button class="btn ghost" id="altar-leave">Leave the altar</button>
-</div>
-
-<div class="overlay" id="over" hidden>
-  <h1>FALLEN</h1>
-  <p id="over-text"></p>
-  <div class="stats" id="over-stats"></div>
-  <p class="sub" id="over-best"></p>
-  <p class="unlock" id="over-unlock"></p>
-  <button class="btn" id="again">Dive again</button>
-  <button class="btn ghost" id="to-title">Title</button>
-</div>
-
-<div class="overlay" id="win" hidden>
-  <h1>THE EMBER</h1>
-  <p id="win-text"></p>
-  <div class="stats" id="win-stats"></div>
-  <button class="btn" id="continue">Keep diving</button>
-</div>
-
 <script type="module" src="game.js"></script>
 </body>
 </html>

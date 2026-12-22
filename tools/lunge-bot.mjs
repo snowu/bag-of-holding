@@ -1,88 +1,32 @@
-// Plays Lunge with a greedy bot that trusts the hold-to-preview, and checks the preview never lies:
-// every kill it promised happens, nothing it didn't promise dies, you land where it said, and you
-// never take more hits than it warned. Usage: node tools/build.mjs && node tools/lunge-bot.mjs [runs]
-import { createServer } from 'node:http'
-import { readFileSync, existsSync, statSync } from 'node:fs'
-import { join, extname } from 'node:path'
-import { createRequire } from 'node:module'
-
-const require = createRequire(import.meta.url)
-const { chromium } = require('playwright')
-const site = new URL('../_site', import.meta.url).pathname
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' }
-const srv = createServer((req, res) => {
-  const p = decodeURIComponent(req.url.split('?')[0]).replace(/^\/carry-on/, '')
-  let f = join(site, p)
-  if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html')
-  if (!existsSync(f)) { res.writeHead(404); return res.end() }
-  res.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); res.end(readFileSync(f))
-}).listen(4175)
-
-const runs = +process.argv[2] || 8
-const browser = await chromium.launch()
-const page = await browser.newPage({ viewport: { width: 390, height: 780 } })
-const errors = []
-page.on('pageerror', (e) => errors.push(e.message + '\n' + e.stack))
-await page.goto('http://localhost:4175/carry-on/lunge/')
-await page.waitForTimeout(300)
-
-const results = []
-for (let run = 0; run < runs; run++) {
-  const oath = ['hoplite', 'skirmisher', 'phalanx'][run % 3]
-  const r = await page.evaluate(async ({ oath }) => {
-    localStorage.setItem('carry-on:lunge:best', '20') // unlock every oath
-    localStorage.setItem('carry-on:lunge:oath', JSON.stringify(oath))
-    const L = window.__lunge
-    document.querySelector('#title').hidden = true
-    L.start(false)
-    const lies = [], seen = { kinds: {}, types: {}, bought: 0, overWarn: 0 }
-    const dist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2
-    let turns = 0
-    while (!L.G.over && turns < 900 && L.G.depth < 14) {
-      L.tick(0.6)
-      if (L.altar) { for (let i = 0; i < 3; i++) if (L.altar.buy(i)) seen.bought++; L.altar.leave(); continue }
-      if (L.busy) continue
-      const G = L.G
-      for (const e of G.enemies) seen.types[e.type] = 1
-      const stairs = [...G.cells.values()].find((c) => c.type === 'stairs')
-      let best = null, bs = -1e9
-      for (const c of G.cells.values()) {
-        if (dist(c, G.player) > 6) continue
-        const plan = L.planFor(c)
-        const pv = L.simulate(plan)
-        if (!pv) continue
-        let s = pv.kills.size * 12 + [...pv.hits.values()].reduce((a, b) => a + b, 0) * 5 + pv.stuns.size * 2 - pv.eff * 40
-        if (stairs) s -= dist(pv.dest, stairs) * (G.enemies.length > 2 && G.hp > 1 ? 0.6 : 3)
-        if (pv.descend) s += G.enemies.length <= 1 || G.hp <= 1 ? 30 : 4
-        if (plan.kind === 'leap' && !pv.kills.size && !pv.stuns.size && !pv.eff) s -= 6
-        s += Math.random() * 1.5
-        if (s > bs) { bs = s; best = { plan, pv } }
+// Plays Lunge headless. "think" looks two turns ahead, "greedy" one, "random" none.
+// Every action is played on a clone first: preview and reality must match.
+import * as L from '../lunge/sim.js'
+let fails = 0; const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
+const N = +process.argv[2] || 14, W = Object.keys(L.WEAPONS)
+const value = (s) => { const m = s.me; if (m.hp <= 0) return -1e6; let v = m.hp * 30 + m.focus * 3; if (s.cleared) return v + 200; for (const f of s.foes) v -= f.hp * 7 + (f.spawned ? 2 : 14) + L.dist(f, m) * 0.6; if (s.marks.some((k) => k.q === m.q && k.r === m.r)) v -= 5; if (m.webbed) v -= 6; return v - s.turn * 0.1 }
+const swaps = (s) => { const b = L.clone(s); L.act(b, { a: 'swap' }); return [[s, null], [b, 1]] }
+function best(s, depth) { let b = null; for (const [t, sw] of swaps(s)) for (const x of L.actions(t)) { const c = L.clone(t); L.act(c, x); let v = value(c); if (depth > 1 && !c.cleared && c.me.hp > 0) v = Math.max(...L.actions(c).map((y) => { const e = L.clone(c); L.act(e, y); return value(e) })) * 0.9 + v * 0.1; v += Math.random() * 2; if (!b || v > b.v) b = { v, x, sw } } return b }
+let mismatch = 0, stuck = 0; const reached = {}
+for (const style of ['think', 'greedy', 'random']) {
+  const res = []; const t0 = Date.now()
+  for (let i = 0; i < N * (style === 'random' ? 3 : 1); i++) {
+    const s = L.newRun(i * 911 + 7, [W[i % 7], W[(i * 3 + 1) % 7 === i % 7 ? (i + 1) % 7 : (i * 3 + 1) % 7]]); let turns = 0
+    while (s.me.hp > 0 && s.depth <= L.DEPTHS && turns++ < 900) {
+      if (s.cleared) {
+        if (!s.taken) { s.taken = true; if (s.room === 'spring') s.me.hp = Math.min(s.me.max, s.me.hp + 3); else if (s.room !== 'armory') { const g = L.graftOffers(s, s.room === 'fight' ? 3 : 4)[0]; if (g) L.addGraft(s, g.id) } if (s.room === 'boss') s.me.hp = Math.min(s.me.max, s.me.hp + 2) }
+        if (s.depth === L.DEPTHS) { s.depth++; break }
+        const e = s.exits[Math.floor(L.roll(s) * s.exits.length)]; s.taken = false; L.enter(s, s.me.hp < 3 && s.exits.some((x) => x.k === 'spring') ? 'spring' : e.k); continue
       }
-      if (!best) break
-      const { plan, pv } = best
-      const dmg0 = G.stats.damage
-      const promised = new Set([...pv.kills].map((e) => e.id))
-      L.commit(plan)
-      seen.kinds[plan.kind] = (seen.kinds[plan.kind] || 0) + 1
-      const last = L.last
-      const gone = new Set(last.gone)
-      for (const id of promised) if (!gone.has(id)) lies.push(`promised kill ${id} missed (${plan.kind})`)
-      for (const id of gone) if (!promised.has(id)) lies.push(`unpromised kill ${id} (${plan.kind})`)
-      if (last.pos.q !== pv.dest.q || last.pos.r !== pv.dest.r) lies.push(`landed elsewhere (${plan.kind})`)
-      const taken = L.G.stats.damage - dmg0
-      if (taken > pv.eff) lies.push(`took ${taken} hits, preview warned ${pv.eff} (${plan.kind}, depth ${L.G.depth})`)
-      if (taken < pv.eff) seen.overWarn++
-      turns++
+      let x; if (style === 'random') { const a = L.actions(s); x = a[Math.floor(L.roll(s) * a.length)] } else { const b = best(s, style === 'think' ? 2 : 1); if (b.sw) L.act(s, { a: 'swap' }); x = b.x }
+      const p = L.clone(s); L.act(p, x); L.act(s, x); if (JSON.stringify(p) !== JSON.stringify(s)) mismatch++
+      if (s.foes.some((f, i) => s.foes.some((g, j) => j > i && g.q === f.q && g.r === f.r) || (f.q === s.me.q && f.r === s.me.r))) stuck++
     }
-    const G = L.G
-    return { oath, depth: G.depth, kills: G.kills, turns, over: !!G.over, hp: G.hp, favor: G.stats.favorEarned, bosses: G.stats.bosses, taken: G.taken, lies: lies.slice(0, 8), nLies: lies.length, seen }
-  }, { oath })
-  results.push(r)
-  console.log(`${r.oath.padEnd(10)} depth ${String(r.depth).padStart(2)} kills ${String(r.kills).padStart(3)} turns ${String(r.turns).padStart(3)} bosses ${r.bosses} favor ${r.favor} ${r.over ? 'died' : 'alive'} · lies ${r.nLies} overwarn ${r.seen.overWarn} · ${Object.keys(r.seen.types).join(',')}`)
-  if (r.nLies) console.log('  ' + r.lies.join('\n  '))
+    if (turns >= 900) console.log('     stalled at depth', s.depth, s.foes.map((f) => f.k).join())
+    res.push(s.depth)
+  }
+  reached[style] = res.reduce((a, b) => a + b) / res.length
+  console.log(`     ${style.padEnd(6)} average depth ${reached[style].toFixed(1)} · woke the giant ${res.filter((d) => d > L.DEPTHS).length}/${res.length} · ${res.join(' ')} · ${((Date.now() - t0) / 1000).toFixed(0)}s`)
 }
-const lies = results.reduce((a, r) => a + r.nLies, 0)
-console.log(`\n${errors.length} page errors, ${lies} preview lies, mean depth ${(results.reduce((a, r) => a + r.depth, 0) / results.length).toFixed(1)}`)
-if (errors.length) console.log(errors.slice(0, 5).join('\n---\n'))
-await browser.close(); srv.close()
-process.exit(errors.length || lies ? 1 : 0)
+check(mismatch === 0, 'the preview always matches what happens'); check(stuck === 0, 'nothing ever shares a tile')
+check(reached.think > reached.greedy && reached.greedy > reached.random && reached.random < 3, 'planning beats greed beats flailing')
+process.exit(fails ? 1 : 0)
