@@ -3,46 +3,46 @@ export const GAMES = [
   {
     "id": "lunge",
     "name": "Lunge",
-    "bg": "#0e0c16",
-    "color": "#3d8bff",
+    "bg": "#0b1016",
+    "color": "#ff6b5e",
     "orientation": "portrait",
-    "blurb": "Hex tactics roguelike. Every step is a spear strike. Plan three turns ahead.",
-    "tags": "turn-based · tactics"
+    "blurb": "Hex tactics where your weapon decides what a step means. Hold to see the future, then commit.",
+    "tags": "tactics · turn-based"
   },
   {
-    "id": "swarmfall",
-    "name": "Swarmfall",
-    "bg": "#0d0b14",
-    "color": "#9b7bff",
-    "orientation": "any",
-    "blurb": "Horde survival. Weapons fire on their own, you dodge. Dash through attacks for a perfect slow-mo.",
-    "tags": "action · 10-minute runs · meta upgrades"
+    "id": "carom",
+    "name": "Carom",
+    "bg": "#0b0807",
+    "color": "#ffd76a",
+    "orientation": "portrait",
+    "blurb": "A billiards roguelike. You are the cue ball, the monsters are balls too, and the House always wins.",
+    "tags": "physics · aim and timing · resumable runs"
   },
   {
-    "id": "deckbound",
-    "name": "Deckbound",
-    "bg": "#16121c",
-    "color": "#ffcf7a",
+    "id": "threefold",
+    "name": "Threefold",
+    "bg": "#10121f",
+    "color": "#7fe3d0",
     "orientation": "portrait",
-    "blurb": "Deckbuilding roguelike. Climb a branching Spire over three acts, with relics, shops, story events and ascension levels.",
-    "tags": "cards · turn-based · resumable runs"
+    "blurb": "Fight every room three times at once. Time rewinds, your past self replays, and you fight beside it.",
+    "tags": "time-loop tactics · undo any move"
   },
   {
     "id": "parry",
     "name": "Parry",
-    "bg": "#1b1030",
+    "bg": "#160d1f",
     "color": "#ff8a5c",
-    "orientation": "any",
-    "blurb": "Sunset samurai duels against a ladder of ten. Perfect parries, feints, unblockables and deathblows. Pure timing.",
-    "tags": "action · skill · short duels"
+    "orientation": "portrait",
+    "blurb": "Every duel is a song. They play a phrase in steel, you parry it back, and your riposte joins the music.",
+    "tags": "rhythm duels · headphones welcome"
   },
   {
-    "id": "ember-road",
-    "name": "Ember Road",
-    "bg": "#1a1412",
-    "color": "#ffb36b",
+    "id": "red-eye",
+    "name": "Red-Eye",
+    "bg": "#0c1424",
+    "color": "#ff9fb0",
     "orientation": "portrait",
-    "blurb": "Story RPG. Carry the last flame across four regions. Branching roads, companions, food and lantern oil, and four endings shaped by what you did.",
-    "tags": "story · choices · light RPG combat"
+    "blurb": "A story for one seat. The night flight never lands, and everyone aboard has forgotten why. You remember.",
+    "tags": "story · mystery · several endings"
   }
 ]

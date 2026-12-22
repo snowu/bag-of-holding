@@ -1,14 +1,14 @@
 {
-  "id": "/carry-on/ember-road/",
-  "name": "Ember Road",
-  "short_name": "Ember Road",
-  "description": "Story RPG. Carry the last flame across four regions. Branching roads, companions, food and lantern oil, and four endings shaped by what you did.",
+  "id": "/carry-on/red-eye/",
+  "name": "Red-Eye",
+  "short_name": "Red-Eye",
+  "description": "A story for one seat. The night flight never lands, and everyone aboard has forgotten why. You remember.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "portrait",
-  "background_color": "#1a1412",
-  "theme_color": "#1a1412",
+  "background_color": "#0c1424",
+  "theme_color": "#0c1424",
   "icons": [
     {
       "src": "icon-192.png",

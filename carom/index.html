@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0807">
+<title>Carom</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="../shared/ui.css">
+<style>
+:root { --bg: #0b0807; --accent: #c8413b; }
+.overlay { background: rgba(11, 8, 7, .84); }
+#title { background: linear-gradient(rgba(11,8,7,.35), rgba(11,8,7,.92) 45%); }
+.overlay h1, .overlay h2 { font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #ffe2a8; }
+.overlay h1 { font-size: clamp(56px, 19vw, 92px); letter-spacing: -.02em; }
+.choice i { float: right; font: 700 14px system-ui; color: #9fd0ff; }
+.choice u { text-decoration: none; color: #ffd76a; font-weight: 700; }
+.choice.sel { border-color: #ffd76a; background: rgba(255,215,106,.12); }
+.relics { font-size: 22px; letter-spacing: 6px; min-height: 28px; max-width: 340px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="home" href="../" aria-label="All games">⌂</a>
+<button class="mute" id="mute" aria-label="Sound">🔊</button>
+
+<div class="overlay" id="title">
+  <h1>Carom</h1>
+  <p>You are the cue ball. The monsters are balls too. Beat three tables and take on the House.</p>
+  <p class="sub" id="best"></p>
+  <div class="choices" id="heroes"></div>
+  <button class="btn" id="resume" hidden>Continue run</button>
+  <button class="btn" id="play">Rack them up</button>
+  <div class="row"><button class="btn ghost" id="daily" style="min-width:140px">Daily table</button><button class="btn ghost" id="how" style="min-width:140px">How to play</button></div>
+  <button class="btn ghost" id="install" hidden>Install app</button>
+</div>
+<div class="overlay tall" id="map" hidden><h2 id="map-title"></h2><p class="sub" id="map-sub"></p><div class="relics" id="map-relics"></div><div id="map-host"></div></div>
+<div class="overlay" id="reward" hidden><h2 id="reward-title"></h2><div class="choices" id="reward-list"></div></div>
+<div class="overlay" id="shop" hidden><h2>Chalk shop</h2><p id="shop-chalk"></p><div class="choices" id="shop-list"></div><button class="btn ghost" id="shop-leave">Leave</button></div>
+<div class="overlay" id="rest" hidden><h2>The bar</h2><p>Quiet tonight. The regulars nod at you.</p><div class="choices" id="rest-list"></div></div>
+<div class="overlay" id="over" hidden><h2 id="over-title"></h2><p id="over-text"></p><button class="btn" id="again">Rack again</button><button class="btn ghost" id="to-title">Title</button></div>
+<div class="overlay" id="help" hidden>
+  <h2>House rules</h2>
+  <div class="choices">
+    <div class="choice"><b>Pull back, let go</b>Drag anywhere, like a slingshot. The line shows your first bounce and what you will hit.</div>
+    <div class="choice"><b>Bank for damage</b>Every cushion you touch adds heat: +1 to all your hits this shot.</div>
+    <div class="choice"><b>One tap mid-roll</b>Each ball has a skill. Ivory snaps toward your finger. You get one per shot, so time it.</div>
+    <div class="choice"><b>Pockets eat anyone</b>Knock a monster in and it is gone, whatever its health. Fall in yourself and lose 2.</div>
+    <div class="choice"><b>Then it is their turn</b>They roll at you, spit, swell and explode — and hurt each other doing it. Where you stop matters as much as what you hit.</div>
+  </div>
+  <button class="btn" id="help-close">Got it</button>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

@@ -2,13 +2,13 @@
   "id": "/carry-on/parry/",
   "name": "Parry",
   "short_name": "Parry",
-  "description": "Sunset samurai duels against a ladder of ten. Perfect parries, feints, unblockables and deathblows. Pure timing.",
+  "description": "Every duel is a song. They play a phrase in steel, you parry it back, and your riposte joins the music.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
-  "orientation": "any",
-  "background_color": "#1b1030",
-  "theme_color": "#1b1030",
+  "orientation": "portrait",
+  "background_color": "#160d1f",
+  "theme_color": "#160d1f",
   "icons": [
     {
       "src": "icon-192.png",

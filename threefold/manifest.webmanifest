@@ -1,14 +1,14 @@
 {
-  "id": "/carry-on/swarmfall/",
-  "name": "Swarmfall",
-  "short_name": "Swarmfall",
-  "description": "Horde survival. Weapons fire on their own, you dodge. Dash through attacks for a perfect slow-mo.",
+  "id": "/carry-on/threefold/",
+  "name": "Threefold",
+  "short_name": "Threefold",
+  "description": "Fight every room three times at once. Time rewinds, your past self replays, and you fight beside it.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
-  "orientation": "any",
-  "background_color": "#0d0b14",
-  "theme_color": "#0d0b14",
+  "orientation": "portrait",
+  "background_color": "#10121f",
+  "theme_color": "#10121f",
   "icons": [
     {
       "src": "icon-192.png",

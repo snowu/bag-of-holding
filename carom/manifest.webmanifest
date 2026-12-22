@@ -1,14 +1,14 @@
 {
-  "id": "/carry-on/deckbound/",
-  "name": "Deckbound",
-  "short_name": "Deckbound",
-  "description": "Deckbuilding roguelike. Climb a branching Spire over three acts, with relics, shops, story events and ascension levels.",
+  "id": "/carry-on/carom/",
+  "name": "Carom",
+  "short_name": "Carom",
+  "description": "A billiards roguelike. You are the cue ball, the monsters are balls too, and the House always wins.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "portrait",
-  "background_color": "#16121c",
-  "theme_color": "#16121c",
+  "background_color": "#0b0807",
+  "theme_color": "#0b0807",
   "icons": [
     {
       "src": "icon-192.png",
