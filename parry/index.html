@@ -3,93 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#1b1030">
+<meta name="theme-color" content="#160d1f">
 <title>Parry</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="../shared/ui.css">
 <style>
-  :root { --bg: #1b1030; --accent: #d9603b; }
-  .overlay { background: rgba(20, 8, 16, .84); }
-  .timeline { position: relative; height: 22px; margin: 10px auto 0; width: min(320px, 80vw); background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.05)); border-radius: 6px; }
-  .timeline i { position: absolute; top: 4px; width: 4px; height: 14px; border-radius: 2px; transform: translateX(-2px); opacity: .9; }
-  .timeline .zero { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: #fff; }
-  .legend { font-size: 11px; color: #888; display: flex; justify-content: space-between; width: min(320px, 80vw); margin: 2px auto 0; }
-  #calib-beat { width: 90px; height: 90px; border-radius: 50%; background: #444; margin: 10px auto; }
-  #calib .row .btn { min-width: 0; padding: 10px 18px; }
+:root { --bg: #160d1f; --accent: #d2553c; }
+.overlay { background: rgba(22, 13, 31, .84); }
+#title { background: linear-gradient(transparent 20%, rgba(22,13,31,.92) 62%); backdrop-filter: none; -webkit-backdrop-filter: none; justify-content: flex-end; padding-bottom: 40px; }
+.overlay h1 { font-size: clamp(60px, 21vw, 104px); font-weight: 900; letter-spacing: -.05em; color: #ffe6b0; text-shadow: 0 5px 0 #d2553c; }
+.choice b i { float: right; font: 600 13px system-ui; color: #ffc98a; }
+#hist { display: flex; align-items: flex-end; gap: 3px; height: 74px; width: min(320px, 86vw); border-bottom: 1px solid #ffffff40; }
+#hist i { flex: 1; background: #ffb45c; border-radius: 3px 3px 0 0; min-height: 1px; }
+#hist i.p { background: #8ff0c0; }
+#tap { width: 190px; height: 190px; border-radius: 50%; border: 3px solid #ffb45c; background: #ffb45c22; color: #fff; font: 700 20px system-ui; touch-action: none; }
+#tap:active { background: #ffb45c66; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<a class="home" href="../">⌂</a>
-<button class="mute" id="mute">🔊</button>
-
+<a class="home" href="../" aria-label="All games">⌂</a>
+<button class="mute" id="mute" aria-label="Sound">🔊</button>
 <div class="overlay" id="title">
-  <h1>PARRY</h1>
-  <p>Ten duelists stand between you and the Sword Saint. Read the glint. Catch the blade. Break their posture.</p>
+  <h1>Parry</h1>
+  <p>Every duel is a song. They play a phrase in steel. Parry it back, beat for beat, then cut your own bar into the music.</p>
   <p class="sub" id="best"></p>
-  <button class="btn" id="play">Draw your sword</button>
-  <button class="btn ghost" id="daily">Daily ladder</button>
-  <div class="row">
-    <button class="btn ghost" id="how" style="min-width:0">How to duel</button>
-    <button class="btn ghost" id="settings" style="min-width:0">Timing</button>
-  </div>
+  <button class="btn" id="resume" hidden>Continue</button>
+  <button class="btn" id="play">Take the stage</button>
+  <div class="row"><button class="btn ghost" id="how" style="min-width:140px">How to play</button><button class="btn ghost" id="cal" style="min-width:140px">Fix my timing</button></div>
   <button class="btn ghost" id="install" hidden>Install app</button>
 </div>
-
+<div class="overlay" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div id="hist" hidden></div><p class="sub" id="hist-text"></p><div class="choices" id="pick-list"></div></div>
+<div class="overlay" id="pause" hidden><h2>Fermata</h2><p>The band is holding the note. You will get a count-in, and the round starts over.</p><button class="btn" id="unpause">Play on</button><button class="btn ghost" id="quit">Leave the stage</button></div>
+<div class="overlay" id="calib" hidden><h2>Fix my timing</h2><p>Tap the circle along with the clicks. Eight taps is enough. Use the headphones you will play with: Bluetooth lags.</p><button id="tap">Tap</button><p id="cal-text"></p><button class="btn" id="cal-done">Done</button></div>
 <div class="overlay" id="help" hidden>
-  <h2>How to duel</h2>
+  <h2>Four bars to a round</h2>
   <div class="choices">
-    <div class="choice"><b>Parry · tap the right half</b>Tap as the blade lands. The glint flashes the same 0.3 s before every impact: read the glint, not the arm. Perfect parries (gold sparks) cost nothing and fill their posture. Early or late is a block: it costs your posture, and HP once that runs high.</div>
-    <div class="choice"><b>Strike · tap the left half</b>They can take two clean cuts per opening, then they deflect the third and counter at once. You can interrupt a windup early, but only once per combo, and armoured foes never. Attacking a raised guard builds toward a deflect.</div>
-    <div class="choice"><b>Heavy · hold the left half</b>Hold until the blade glows, then release. Breaks a raised guard and deals big posture damage, but it is slow.</div>
-    <div class="choice"><b>危 Perilous attacks</b>Red glint. SWEEP: swipe ← to backstep. THRUST: swipe → to step in for a <b>Mikiri counter</b>, which wrecks their posture. Neither can be parried.</div>
-    <div class="choice"><b>Feints and delays</b>Some swings hitch halfway, others hang in the air. Wait for the glint.</div>
-    <div class="choice"><b>Deathblow</b>Fill their posture and they break (✸). Strike for a deathblow. The Saint takes two.</div>
+    <div class="choice"><b>1 · Listen</b>The hand sweeps the ring once while they play. Amber circles are your left thumb, blue diamonds your right.</div>
+    <div class="choice"><b>2 · Parry</b>The same phrase comes at you. Tap each side on its beat. Tapping at nothing lets the next blow on that side through, so mashing gets you cut to ribbons.</div>
+    <div class="choice"><b>3 · Plan</b>Clean parries earn cuts. See which steps they guard, and what you did last time: they remember.</div>
+    <div class="choice"><b>4 · Cut</b>Your bar. Tap a rhythm of your own through the open steps, on the grid. Off the beat, and the riposte falls apart.</div>
+    <div class="choice"><b>Shape it</b>Alternate hands, run three steps together, or land the last step of the bar for bonus damage. Your rhythm comes back in the music.</div>
   </div>
   <button class="btn" id="help-close">Got it</button>
 </div>
-
-<div class="overlay" id="calib" hidden>
-  <h2>Timing</h2>
-  <p>Phones add touch and audio delay. Tap along to ten beats and Parry will compensate for yours.</p>
-  <div id="calib-beat"></div>
-  <p class="sub" id="calib-out"></p>
-  <button class="btn" id="calib-go">Calibrate</button>
-  <div class="row"><button class="btn ghost" id="calib-minus">−10</button><span id="calib-val" style="align-self:center"></span><button class="btn ghost" id="calib-plus">+10</button></div>
-  <button class="btn ghost" id="calib-close">Done</button>
-</div>
-
-<div class="overlay" id="tech" hidden>
-  <h2>Victory</h2>
-  <p class="sub" id="tech-hp"></p>
-  <p id="tech-stats"></p>
-  <div class="legend"><span>early</span><span>impact</span><span>late</span></div>
-  <p>Learn a technique.</p>
-  <div class="choices" id="tech-choices"></div>
-</div>
-
-<div class="overlay" id="path" hidden>
-  <h2>The road forks</h2>
-  <div class="choices" id="path-choices"></div>
-</div>
-
-<div class="overlay" id="over" hidden>
-  <h1>CUT DOWN</h1>
-  <p id="over-text"></p>
-  <p id="over-stats"></p>
-  <p class="sub" id="over-best"></p>
-  <button class="btn" id="again">Again</button>
-  <button class="btn ghost" id="to-title">Title</button>
-</div>
-
-<div class="overlay" id="win" hidden>
-  <h1>SWORD SAINT</h1>
-  <p>The Saint lowers their blade and bows. The ladder goes on, if you do.</p>
-  <button class="btn" id="endless">Keep climbing</button>
-</div>
-
 <script type="module" src="game.js"></script>
 </body>
 </html>

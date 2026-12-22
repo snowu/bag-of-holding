@@ -1,171 +1,36 @@
-// Plays Parry with scripted bots to check the combat rules:
-//  1. timing sweep: parry at fixed offsets from impact → perfect/block/hit bands
-//  2. masher: strike spam must not stun-lock a foe (it gets deflected and hit)
-//  2b. parry / dodge / random spammers must win no duels
-//  3. expert: perfect reads + punishes beat every opponent
-//  4. --human: win rates for a bot with human timing noise
-// Usage: node tools/build.mjs && node tools/parry-bot.mjs
-import { createServer } from 'node:http'
-import { readFileSync, existsSync, statSync } from 'node:fs'
-import { join, extname } from 'node:path'
-import { createRequire } from 'node:module'
-const require = createRequire(import.meta.url)
-const { chromium } = require('playwright')
-const site = new URL('../_site', import.meta.url).pathname
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
-const srv = createServer((q, r) => { let p = q.url.split('?')[0].replace(/^\/carry-on/, ''); let f = join(site, p); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html'); if (!existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': types[extname(f)] || '' }); r.end(readFileSync(f)) }).listen(4190)
-const browser = await chromium.launch()
-let fails = 0
-const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++ }
-
-async function run(fn, arg, ms) {
-  const page = await browser.newPage({ viewport: { width: 420, height: 800 } })
-  const errs = []; page.on('pageerror', (e) => errs.push(e.message))
-  await page.goto('http://localhost:4190/carry-on/parry/'); await page.waitForTimeout(300)
-  await page.evaluate(() => { localStorage.setItem('carry-on:mute', '1') })
-  const res = await page.evaluate(fn, { ...arg, ms })
-  if (errs.length) { fails++; console.log('page errors:', errs) }
-  await page.close()
-  return res
-}
-
-// 1. timing sweep against a ronin, player immortal
-const sweep = await run(async ({ ms, offsets }) => {
-  const G = window.__parry, out = {}
-  for (const off of offsets) {
-    G.start(false); G.nextDuel('ronin'); G.P.hp = 999; G.P.maxHp = 999
-    const F = () => G.F
-    F().d = { ...F().d, moves: [[{ w: 0.6 }]] }
-    let pressedFor = -1
-    const tally = { perfect: 0, block: 0, hit: 0 }
-    const t0 = performance.now()
-    await new Promise((res) => {
-      const iv = setInterval(() => {
-        const f = F(), P = G.P
-        P.posture = 0; f.posture = 0; f.hp = 99
-        if (f.state === 'windup' && !f.judged && pressedFor !== f.impactAt && G.nowPrecise() >= f.impactAt + off / 1000) { pressedFor = f.impactAt; P.state = 'idle'; P.parryAt = -9; G.parry() }
-        if (performance.now() - t0 > ms) { clearInterval(iv); res() }
-      }, 2)
-    })
-    out[off] = { perfect: G.P.duel.perfect, block: G.P.duel.block, hit: G.P.duel.hit }
+// Dry-runs Parry's rules at thousands of bars per second. Players of different
+// timing error climb the whole ladder; every kind of mashing must lose at once.
+import { Duel, FOES, TIERS, TECHS, FIGURES, rng } from '../parry/duel.js'
+let fails = 0; const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
+const gauss = (r) => (r() + r() + r() + r() - 2) * 1.73
+function play(id, o, player, r) {
+  const d = new Duel(id, o), hold = [null, null]; let bar = null, plan = []
+  for (let t = 0; t < 400 && !d.over; t += 1 / 120) {
+    d.update(t)
+    if (d.now !== bar) { bar = d.now; plan = player.plan ? player.plan(d, bar, r) : [] }
+    for (const p of plan) if (!p.done && t >= p.t) { p.done = true; p.up ? d.release(p.side, t) : d.press(p.side, t) }
+    player.mash?.(d, t, r)
   }
-  return out
-}, { offsets: [-320, -180, -110, -60, -20, 0, 35, 65, 130] }, 6000)
-for (const [off, r] of Object.entries(sweep)) {
-  const o = +off, tot = r.perfect + r.block + r.hit
-  const expect = o >= -70 && o <= 40 ? 'perfect' : o >= -200 && o <= 70 ? 'block' : 'hit'
-  check(tot > 0 && r[expect] / tot >= 0.8, `parry at ${o}ms → ${JSON.stringify(r)} (expect ${expect})`)
+  return d
 }
+// sd: timing error in s. slip: chance to misremember a note's side or fall for a feint.
+const human = (sd, slip) => ({ plan(d, b, r) {
+  const out = [], e = () => gauss(r) * sd
+  if (b.kind === 'listen') { // knows the phrase now; aims for the next bar
+    const N = d.F.steps, t0 = b.t1
+    for (const n of b.ph) { const s = b.T.back ? N - 1 - n.s : n.s; if (n.kind === 'hollow') { if (r() < slip) out.push({ t: t0 + s * d.step + e(), side: n.side }); continue }
+      for (let side of n.both ? [0, 1] : [b.T.swap ? 1 - n.side : n.side]) { if (r() < slip) side = 1 - side; const t = t0 + s * d.step + e(); out.push({ t, side }); if (n.len) out.push({ t: t + n.len * d.step + e(), side, up: true }) } }
+    this.next = out; return [] }
+  if (b.kind === 'parry') return this.next
+  if (b.kind === 'plan') { const open = [...Array(d.F.steps).keys()].filter((s) => !b.guard.has(s)); const pick = open.sort(() => r() - 0.5).slice(0, d.earned).sort((a, c) => a - c); let side = 0; this.next = pick.map((s) => ({ t: b.t1 + s * d.step + e(), side: (side ^= 1) })); return [] }
+  if (b.kind === 'cut') return this.next
+  return [] } })
+const mash = { every110: { mash(d, t) { const k = Math.floor(t / 0.11); if (k !== this.k) { this.k = k; d.press(k & 1, t) } } }, bothHands: { mash(d, t) { const k = Math.floor(t / 0.16); if (k !== this.k) { this.k = k; d.press(0, t); d.press(1, t) } } }, onGrid: { mash(d, t) { const k = Math.floor((t + 0.001) / d.step); if (k !== this.k) { this.k = k; d.press(0, t); d.press(1, t) } } }, silent: {}, random: { mash(d, t, r) { if (r() < 0.04) d.press(+(r() < 0.5), t) } } }
 
-// 2. masher: spam quick strikes, never defend
-const mash = await run(async ({ ms }) => {
-  const G = window.__parry
-  G.start(false); G.nextDuel('ronin')
-  const hp0 = G.F.hp
-  let strikes = 0
-  const t0 = performance.now()
-  await new Promise((res) => {
-    const iv = setInterval(() => {
-      if (G.mode !== 'duel' || performance.now() - t0 > ms) { clearInterval(iv); res(); return }
-      G.beginCharge(); G.releaseCharge(); strikes++
-    }, 110)
-  })
-  return { ev: G.events, mode: G.mode, foeHpLost: hp0 - G.F.hp, foeHp0: hp0, deflected: G.P.totals.deflected, hitsTaken: G.P.totals.hit, playerHp: G.P.hp, strikes }
-}, {}, 20000)
-console.log('masher:', JSON.stringify(mash))
-check(mash.deflected >= 1 || mash.hitsTaken >= 3, 'masher gets deflected or countered')
-check(mash.hitsTaken >= 2, 'masher gets hit back')
-check(mash.mode !== 'won', 'masher cannot win by mashing')
-
-// 2b. spammers: hammer parry, or dodge, or everything at once, and cut whenever they are open
-for (const style of ['parry', 'dodge', 'chaos']) {
-  const r = await run(async ({ ms, style }) => {
-    const G = window.__parry, out = { won: 0, lost: 0, foes: [] }
-    for (const id of ['ronin', 'duelist', 'brute', 'exec', 'twins']) {
-      G.start(false); G.nextDuel(id)
-      const t0 = performance.now()
-      await new Promise((res) => {
-        const iv = setInterval(() => {
-          if (G.mode !== 'duel' || performance.now() - t0 > ms) { clearInterval(iv); res(); return }
-          const f = G.F
-          if (style === 'parry') { G.parry(); if (f.state === 'open' || f.state === 'broken') { G.beginCharge(); G.releaseCharge() } }
-          else if (style === 'dodge') { G.dodge(Math.random() < 0.5 ? 1 : -1); if (f.state === 'open' || f.state === 'broken') { G.beginCharge(); G.releaseCharge() } }
-          else { const k = Math.random(); if (k < 0.4) G.parry(); else if (k < 0.6) G.dodge(k < 0.5 ? 1 : -1); else { G.beginCharge(); G.releaseCharge() } }
-        }, 70)
-      })
-      out.foes.push(id + ':' + G.mode + ' foeHp ' + G.F.hp + '/' + G.F.maxHp + ' hp ' + G.P.hp + ' perfect ' + G.P.totals.perfect + ' block ' + G.P.totals.block)
-      if (G.mode === 'won') out.won++; else out.lost++
-    }
-    return out
-  }, { style }, 25000)
-  console.log(`${style} spammer:`, JSON.stringify(r))
-  check(r.won === 0, `${style} spam wins no duels`)
-}
-
-// 3. expert bot vs every foe
-const foes = ['ronin', 'brute', 'duelist', 'spear', 'twins', 'exec', 'kunoichi', 'saint']
-const expert = await run(async ({ ms, foes }) => {
-  const G = window.__parry, out = {}
-  for (const id of foes) {
-    G.start(false); G.nextDuel(id); G.P.hp = 99
-    let handled = -1, cuts = 0, lastOpen = null
-    const t0 = performance.now()
-    await new Promise((res) => {
-      const iv = setInterval(() => {
-        const f = G.F, P = G.P, now = G.nowPrecise()
-        if (G.mode !== 'duel' || performance.now() - t0 > ms) { clearInterval(iv); res(); return }
-        if (f.state === 'windup' && !f.judged && handled !== f.impactAt) {
-          const k = f.kind
-          if ((k === 's') && now >= f.impactAt - 0.08) { handled = f.impactAt; P.state = 'idle'; G.dodge(-1) }
-          else if (k === 't' && now >= f.impactAt - 0.12) { handled = f.impactAt; P.state = 'idle'; G.dodge(1) }
-          else if (k !== 's' && k !== 't' && now >= f.impactAt - 0.015) { handled = f.impactAt; if (P.state === 'parry') P.state = 'idle'; P.parryAt = -9; G.parry() }
-          return
-        }
-        if (f.state !== lastOpen) { lastOpen = f.state; cuts = 0 }
-        if ((f.state === 'open' || f.state === 'broken' || f.state === 'stagger') && P.state === 'idle' && cuts < 2) { cuts++; G.beginCharge(); G.releaseCharge() }
-      }, 2)
-    })
-    out[id] = { won: G.mode === 'won', secs: Math.round((performance.now() - t0) / 100) / 10, hit: G.P.totals.hit, perfect: G.P.totals.perfect, mikiri: G.P.totals.mikiri }
-  }
-  return out
-}, { foes }, 70000)
-for (const [id, r] of Object.entries(expert)) check(r.won && r.hit <= 1, `expert vs ${id}: ${JSON.stringify(r)}`)
-
-// 4. a decent human: ±55ms timing noise, reads red attacks right 80% of the time. Reported, not asserted. Slow: --human
-if (process.argv.includes('--human')) {
-const human = await run(async ({ ms, foes }) => {
-  const G = window.__parry, out = {}
-  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2 * 0.055
-  for (const id of foes) {
-    let wins = 0
-    for (let n = 0; n < 3; n++) {
-      G.start(false); G.nextDuel(id)
-      let handled = -1, plan = null, cuts = 0, lastOpen = null
-      const t0 = performance.now()
-      await new Promise((res) => {
-        const iv = setInterval(() => {
-          const f = G.F, P = G.P, now = G.nowPrecise()
-          if (G.mode !== 'duel' || performance.now() - t0 > ms) { clearInterval(iv); res(); return }
-          if (f.state === 'windup' && !f.judged && handled !== f.impactAt) {
-            if (!plan || plan.at !== f.impactAt) {
-              const read = Math.random() < 0.8, peril = f.kind === 's' || f.kind === 't'
-              plan = { at: f.impactAt, act: peril === read ? (f.kind === 't' ? 'in' : f.kind === 's' ? 'back' : 'parry') : (peril ? 'parry' : 'back'), off: gauss() - 0.02 }
-            }
-            if (now >= f.impactAt + plan.off - (plan.act === 'parry' ? 0 : 0.08)) { handled = f.impactAt; if (plan.act === 'parry') G.parry(); else G.dodge(plan.act === 'in' ? 1 : -1) }
-            return
-          }
-          if (f.state !== lastOpen) { lastOpen = f.state; cuts = 0 }
-          if ((f.state === 'open' || f.state === 'broken') && P.state === 'idle' && cuts < 2 && Math.random() < 0.15) { cuts++; G.beginCharge(); G.releaseCharge() }
-        }, 4)
-      })
-      if (G.mode === 'won') wins++
-    }
-    out[id] = wins + '/3'
-  }
-  return out
-}, { foes }, 45000)
-console.log('decent human win rate (full HP, single duel):', JSON.stringify(human))
-}
-
-await browser.close(); srv.close()
+for (const [name, m] of Object.entries(mash)) { let won = 0, dealt = 0; const n = 5; for (const id in FOES) for (let i = 0; i < n; i++) { const r = rng(i * 77 + 3), d = play(id, { seed: i + 9 }, { ...m }, r); if (d.over === 'won') won++; dealt += 1 - d.foe.hp / d.foe.max } check(won === 0, `${name}: never wins, ${(dealt / n / Object.keys(FOES).length * 100).toFixed(0)}% of foe health on average`) }
+for (const id in FOES) { const d = play(id, { seed: 4 }, human(0, 0), rng(1)); check(d.over === 'won' && d.stats.miss === 0, `${id}: flawless play wins untouched in ${(d.now.t1).toFixed(0)}s, ${d.round} rounds`) }
+const ladder = (sd, slip, seed) => { const r = rng(seed); let hp = 10, max = 10; const techs = []; for (let k = 0; k < TIERS.length; k++) { const d = play(r.pick(TIERS[k]), { seed: seed * 31 + k, hp, maxHp: max, techs, level: Math.max(0, k - 3) }, human(sd, slip), r); if (d.over !== 'won') return k; hp = Math.min(max, d.hp + 3); const t = r.pick(TECHS.filter((q) => !techs.includes(q.id))); techs.push(t.id); if (t.id === 'heart') { max += 3; hp += 3 } } return TIERS.length }
+const rate = {}
+for (const [who, sd, slip] of [['tight', 0.022, 0.01], ['decent', 0.035, 0.03], ['shaky', 0.05, 0.07], ['lost', 0.09, 0.2]]) { const n = 60, res = Array.from({ length: n }, (_, i) => ladder(sd, slip, i + 1)); rate[who] = res.filter((x) => x === TIERS.length).length / n; console.log(`     ${who.padEnd(6)} (±${sd * 1000}ms) clears the ladder ${(rate[who] * 100).toFixed(0)}% · average duels won ${(res.reduce((a, b) => a + b) / n).toFixed(1)}/7`) }
+check(rate.tight > 0.6 && rate.lost < 0.05 && rate.tight > rate.decent && rate.decent > rate.shaky, 'better timing climbs further')
 process.exit(fails ? 1 : 0)
