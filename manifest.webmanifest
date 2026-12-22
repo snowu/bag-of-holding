@@ -2,7 +2,7 @@
   "id": "/carry-on/",
   "name": "Carry-On Arcade",
   "short_name": "Carry-On",
-  "description": "Offline roguelikes for planes and trains.",
+  "description": "Five offline games for planes and trains.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

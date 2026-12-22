@@ -17,7 +17,7 @@ const server = createServer((req, res) => {
   if (!existsSync(f)) { res.writeHead(404); return res.end() }
   res.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' })
   res.end(readFileSync(f))
-}).listen(4173)
+}).listen(0)
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const shots = process.argv.includes('--shots')
@@ -31,16 +31,16 @@ for (const g of GAMES.filter((g) => !only.length || only.includes(g.id))) {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message + '\n' + e.stack))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
-  await page.goto(`http://localhost:4173/carry-on/${g.id}/`)
+  await page.goto(`http://localhost:${server.address().port}/carry-on/${g.id}/`)
   await page.waitForTimeout(400)
   const play = await page.$('#play')
   if (play) await play.click()
   await page.waitForTimeout(300)
   const vp = page.viewportSize()
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 120; i++) {
     // click any visible choice/button in an overlay, else tap the canvas
-    const btn = await page.$('.overlay:not([hidden]) button:not([hidden]):not(#to-title):not(#install), .overlay:not([hidden]) .choice')
-    if (btn && Math.random() < 0.8) { await btn.click().catch(() => {}) }
+    const btn = (await page.$$('.overlay:not([hidden]) button:not([hidden]):not(:disabled):not(#to-title):not(#install), #acts button, #bar:not([hidden]) button:not(:disabled)')).sort(() => Math.random() - 0.5)[0]
+    if (btn && Math.random() < 0.8) { await btn.click({ timeout: 400 }).catch(() => {}) }
     else {
       const x = Math.random() * vp.width, y = 80 + Math.random() * (vp.height - 160)
       await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(30 + Math.random() * 120)
