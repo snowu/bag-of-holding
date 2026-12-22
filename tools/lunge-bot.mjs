@@ -1,8 +1,9 @@
+// Usage: node tools/lunge-bot.mjs [runs] [nightmare level]
 // Plays Lunge headless. "think" looks two turns ahead, "greedy" one, "random" none.
 // Every action is played on a clone first: preview and reality must match.
 import * as L from '../lunge/sim.js'
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
-const N = +process.argv[2] || 14, W = Object.keys(L.WEAPONS)
+const N = +process.argv[2] || 14, NIGHT = +process.argv[3] || 0, W = Object.keys(L.WEAPONS)
 const value = (s) => { const m = s.me; if (m.hp <= 0) return -1e6; let v = m.hp * 30 + m.focus * 3; if (s.cleared) return v + 200; for (const f of s.foes) v -= f.hp * 7 + (f.spawned ? 2 : 14) + L.dist(f, m) * 0.6; if (s.marks.some((k) => k.q === m.q && k.r === m.r)) v -= 5; if (m.webbed) v -= 6; return v - s.turn * 0.1 }
 const swaps = (s) => { const b = L.clone(s); L.act(b, { a: 'swap' }); return [[s, null], [b, 1]] }
 function best(s, depth) { let b = null; for (const [t, sw] of swaps(s)) for (const x of L.actions(t)) { const c = L.clone(t); L.act(c, x); let v = value(c); if (depth > 1 && !c.cleared && c.me.hp > 0) v = Math.max(...L.actions(c).map((y) => { const e = L.clone(c); L.act(e, y); return value(e) })) * 0.9 + v * 0.1; v += Math.random() * 2; if (!b || v > b.v) b = { v, x, sw } } return b }
@@ -10,10 +11,10 @@ let mismatch = 0, stuck = 0; const reached = {}
 for (const style of ['think', 'greedy', 'random']) {
   const res = []; const t0 = Date.now()
   for (let i = 0; i < N * (style === 'random' ? 3 : 1); i++) {
-    const s = L.newRun(i * 911 + 7, [W[i % 7], W[(i * 3 + 1) % 7 === i % 7 ? (i + 1) % 7 : (i * 3 + 1) % 7]]); let turns = 0
+    const s = L.newRun(i * 911 + 7, [W[i % 7], W[(i * 3 + 1) % 7 === i % 7 ? (i + 1) % 7 : (i * 3 + 1) % 7]], NIGHT); let turns = 0
     while (s.me.hp > 0 && s.depth <= L.DEPTHS && turns++ < 900) {
       if (s.cleared) {
-        if (!s.taken) { s.taken = true; if (s.room === 'spring') s.me.hp = Math.min(s.me.max, s.me.hp + 3); else if (s.room !== 'armory') { const g = L.graftOffers(s, s.room === 'fight' ? 3 : 4)[0]; if (g) L.addGraft(s, g.id) } if (s.room === 'boss') s.me.hp = Math.min(s.me.max, s.me.hp + 2) }
+        if (!s.taken) { s.taken = true; if (s.room === 'spring') s.me.hp = Math.min(s.me.max, s.me.hp + L.springHeal(s)); else if (s.room !== 'armory') { const g = L.graftOffers(s, s.room === 'fight' ? 3 : 4)[0]; if (g) L.addGraft(s, g.id) } if (s.room === 'boss') s.me.hp = Math.min(s.me.max, s.me.hp + L.bossHeal(s)) }
         if (s.depth === L.DEPTHS) { s.depth++; break }
         const e = s.exits[Math.floor(L.roll(s) * s.exits.length)]; s.taken = false; L.enter(s, s.me.hp < 3 && s.exits.some((x) => x.k === 'spring') ? 'spring' : e.k); continue
       }

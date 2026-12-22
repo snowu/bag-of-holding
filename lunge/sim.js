@@ -64,14 +64,20 @@ const free = (s, q, r) => !wall(s, q, r) && !foeAt(s, q, r) && !(s.me.q === q &&
 export const artCost = (s) => (has(s, 'thrift') ? 2 : 3)
 export const alive = (s) => s.foes.filter((f) => f.hp > 0)
 
+// Nightmare level n switches on the first n of these.
+export const NIGHTS = ['Every chamber holds more of them.', 'Grubs give no focus.', 'Springs heal 2, not 3.', 'Bosses have half again the health.', 'You go in with 4 health.', 'Focus drains away between chambers.', 'One thing in every chamber has 2 more health.', 'Bosses leave you nothing to heal with.']
+const nm = (s, n) => (s.night || 0) >= n
+export const springHeal = (s) => (nm(s, 3) ? 2 : 3)
+export const bossHeal = (s) => (nm(s, 8) ? 0 : 2)
 export function newRun(seed, weapons, night = 0) {
   const s = { v: 1, night, seed: seed >>> 0, depth: 0, turn: 0, me: { q: 0, r: 4, hp: 5, max: 5, focus: 0, w: weapons, i: 0 }, grafts: [], walls: [], webs: [], foes: [], marks: [], exits: [], nid: 1, kills: 0, room: 'fight', trail: [] }
+  if (nm(s, 5)) s.me.hp = s.me.max = 4
   enter(s, 'fight'); return s
 }
 const POOL = [['grub', 'thorn'], ['grub', 'thorn', 'weaver'], ['grub', 'thorn', 'eel', 'urchin'], ['grub', 'thorn', 'eel', 'nest', 'shell'], null, ['thorn', 'shell', 'urchin', 'weaver', 'grub'], ['eel', 'nest', 'blinker', 'grub'], ['shell', 'blinker', 'thorn', 'eel'], ['urchin', 'eel', 'weaver', 'nest', 'blinker'], null, ['blinker', 'shell', 'eel', 'thorn'], ['nest', 'urchin', 'weaver', 'blinker', 'eel'], ['shell', 'eel', 'blinker', 'nest', 'thorn'], ['eel', 'blinker', 'urchin', 'shell', 'weaver'], null]
 export function enter(s, room) {
   s.depth++; s.room = room; s.turn = 0; s.webs = []; s.marks = []; s.exits = []; s.foes = []; s.cleared = false; s.trail = []
-  const m = s.me; m.q = 0; m.r = 4; m.focus = Math.min(6, Math.max(m.focus, has(s, 'breath') ? 2 : 0)); m.webbed = false; m.callus = has(s, 'callus'); m.harvest = has(s, 'harvest'); m.last = -1; m.charge = 0; m.swapped = false; m.blur = 0
+  const m = s.me; m.q = 0; m.r = 4; m.focus = Math.min(6, Math.max(nm(s, 6) ? 0 : m.focus, has(s, 'breath') ? 2 : 0)); m.webbed = false; m.callus = has(s, 'callus'); m.harvest = has(s, 'harvest'); m.last = -1; m.charge = 0; m.swapped = false; m.blur = 0
   for (let tries = 0; ; tries++) {
     s.walls = []; const n = room === 'boss' ? 4 : room === 'spring' || room === 'armory' ? 3 : 4 + Math.floor(roll(s) * 6)
     for (let i = 0; i < n; i++) { const [q, r] = pick(s, CELLS); if (dist({ q, r }, m) < 2 || (room === 'boss' && dist({ q, r }, { q: 0, r: 0 }) < 2)) continue; s.walls.push(key(q, r)) }
@@ -86,9 +92,11 @@ export function enter(s, room) {
     else if (z % 3 === 1) { put('worm', [0, -3], { body: [[1, -4], [2, -4], [3, -4]], n: 0, hp: 9, max: 9 }); s.walls = s.walls.filter((k) => ![[0, -3], [1, -4], [2, -4], [3, -4]].some(([q, r]) => key(q, r) === k)) }
     else { put('worm', [-3, -1], { body: [[-3, 0], [-4, 1]], n: 0, hp: 9, max: 9 }); put('worm', [3, -3], { body: [[4, -3], [4, -2]], n: 1, hp: 9, max: 9 }); s.walls = s.walls.filter((k) => ![[-3, -1], [-3, 0], [-4, 1], [3, -3], [4, -3], [4, -2]].some(([q, r]) => key(q, r) === k)) }
   } else if (room === 'fight' || room === 'elite') {
-    const d = s.depth; let b = 2.2 + d * 0.62 + Math.max(0, d - 3) * 0.32 + (s.night || 0) * 1.1 + (room === 'elite' ? 2.5 : 0); const pool = POOL[(d - 1) % 15] || POOL[13]
+    const d = s.depth; let b = 2.2 + d * 0.62 + Math.max(0, d - 3) * 0.32 + (nm(s, 1) ? 1.5 : 0) + (room === 'elite' ? 2.5 : 0); const pool = POOL[(d - 1) % 15] || POOL[13]
     while (b >= 1 && spots.length > 4 && s.foes.length < 9) { const o = pool.filter((k) => FOES[k].cost <= b + 0.4 && !(k === 'nest' && s.foes.some((f) => f.k === 'nest'))); if (!o.length) break; const k = pick(s, o); b -= FOES[k].cost; put(k, spot()) }
   } else s.cleared = true
+  if (room === 'boss' && nm(s, 4)) for (const f of s.foes) if (FOES[f.k].boss) f.hp = f.max = Math.ceil(f.hp * 1.5)
+  if (room !== 'boss' && nm(s, 7) && s.foes[0]) { s.foes[0].hp += 2; s.foes[0].max += 2 }
   if (s.cleared) openExits(s)
   for (const f of s.foes) f.face = dirTo(f, m)
   return s
@@ -115,7 +123,7 @@ function hurt(s, f, n, o, ev) { // o: {from:{q,r}, touch, push}
   if (f.stun && has(s, 'cruel')) n++
   f.hp -= n; ev.push({ t: 'hit', q: o.at ? o.at[0] : f.q, r: o.at ? o.at[1] : f.r, n, id: f.id })
   if (f.body && f.hp > 0) { const want = Math.max(1, Math.ceil(f.hp / 4)); while (f.body.length > want) { const b = f.body.pop(); ev.push({ t: 'chunk', q: b[0], r: b[1] }) } }
-  if (f.hp <= 0) { f.hp = 0; s.kills++; s.turnKills = (s.turnKills || 0) + 1; if (!f.spawned) m.focus = Math.min(6, m.focus + 1); s.marks = s.marks.filter((k) => k.f !== f.id); ev.push({ t: 'die', q: f.q, r: f.r, k: f.k, body: f.body }) }
+  if (f.hp <= 0) { f.hp = 0; s.kills++; s.turnKills = (s.turnKills || 0) + 1; if (!f.spawned && !(f.k === 'grub' && nm(s, 2))) m.focus = Math.min(6, m.focus + 1); s.marks = s.marks.filter((k) => k.f !== f.id); ev.push({ t: 'die', q: f.q, r: f.r, k: f.k, body: f.body }) }
 }
 function wound(s, f, ev) {
   const m = s.me; if (m.hp <= 0) return

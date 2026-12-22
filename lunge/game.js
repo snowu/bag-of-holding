@@ -25,7 +25,7 @@ function arrive() {
   inTile = now; anim = null; aim = false; warn = null; say(LINES[(S.depth - 1) % 15], 5); save.set('best', Math.max(save.get('best', 0), S.depth)); keep(); bar()
   if (S.room === 'boss') { const f = S.foes[0]; say(`${FOES[f.k].name}. ${FOES[f.k].text}`, 7); sfx.power() }
   else { const f = S.foes.find((q) => !save.get('met-' + q.k, false)); if (f) { save.set('met-' + f.k, true); say(`${FOES[f.k].name}: ${FOES[f.k].text}`, 7) } }
-  if (S.room === 'spring') { S.me.hp = Math.min(S.me.max, S.me.hp + 3); S.taken = true; say('Clear water, somehow. You drink. +3 health.', 5); sfx.pickup(); keep() }
+  if (S.room === 'spring') { S.me.hp = Math.min(S.me.max, S.me.hp + L.springHeal(S)); S.taken = true; say(`Clear water, somehow. You drink. +${L.springHeal(S)} health.`, 5); sfx.pickup(); keep() }
   if (S.room === 'armory' && !S.taken) setTimeout(armory, 500)
 }
 function armory() {
@@ -37,8 +37,8 @@ const wHtml = (w) => `<b style="color:${WEAPONS[w].color}">${WEAPONS[w].icon} ${
 function cleared() {
   keep(); if (S.taken) return
   if (S.depth === L.DEPTHS && !S.won) { S.won = true; const p = [...S.me.w].sort().join('+'), w = save.get('pairs', []); if (!w.includes(p)) save.set('pairs', [...w, p]); sfx.win(); return show('It wakes', 'The eye finds you, and for the first time in a thousand years it blinks. Far above, a valley full of people feel the hills shift and settle. Somebody laughs. The giant says thank you, very quietly, so as not to break you.', [{ html: '<b>Climb out</b>End the run here.', on: () => over(true) }, { html: '<b>Go deeper</b>There is something under the giant.', on: () => graft(4, 'What the giant kept') }]) }
-  if (S.room === 'boss') S.me.hp = Math.min(S.me.max, S.me.hp + 2)
-  graft(S.room === 'fight' ? 3 : 4, S.room === 'boss' ? 'It lets you through. +2 health' : 'The chamber stills')
+  if (S.room === 'boss') S.me.hp = Math.min(S.me.max, S.me.hp + L.bossHeal(S))
+  graft(S.room === 'fight' ? 3 : 4, S.room === 'boss' ? `It lets you through.${L.bossHeal(S) ? ' +2 health' : ''}` : 'The chamber stills')
 }
 function graft(n, title) { const o = L.graftOffers(S, n); if (!o.length) { S.taken = true; return } show(title, 'Take one graft with you.', o.map((g) => ({ html: `<b>${g.name}</b>${g.text}`, on: () => { L.addGraft(S, g.id); S.taken = true; sfx.power(); say('Two ways on. Walk into either.', 4) } }))) }
 function over(win) {
@@ -199,7 +199,7 @@ function title() { S = null; hide(); busyUI = true; $('#bar').hidden = true; con
 function choose() {
   hide(); busyUI = true; const h = $('#arms-list'), won = save.get('pairs', []); let sel = [...arms]; const go = $('#arms-go')
   const render = () => { h.innerHTML = ''; for (const w in WEAPONS) { const b = document.createElement('button'); b.style.setProperty('--c', WEAPONS[w].color); b.className = sel.includes(w) ? 'on' : ''; b.innerHTML = `<b>${WEAPONS[w].icon} ${WEAPONS[w].name}</b>${WEAPONS[w].step}`; b.onclick = () => { sel = sel.includes(w) ? sel.filter((x) => x !== w) : [...sel, w].slice(-2); sfx.click(); render() }; h.appendChild(b) } go.disabled = sel.length !== 2; go.textContent = sel.length === 2 ? (won.includes([...sel].sort().join('+')) ? 'Go in (already mastered)' : 'Go in') : 'Pick two' }
-  const nb = $('#night'), top = save.get('night', 0); night = Math.min(night || top, top); const nr = () => { nb.hidden = !top; nb.textContent = night ? `Nightmare ${night} of ${top}: more of everything` : 'Nightmare off' }; nb.onclick = () => { night = (night + 1) % (top + 1); sfx.click(); nr() }; nr()
+  const nb = $('#night'), top = save.get('night', 0); night = Math.min(night || top, top); const nr = () => { nb.hidden = !top; nb.textContent = night ? `Nightmare ${night} of ${top}` : 'Nightmare off'; $('#rules').innerHTML = L.NIGHTS.slice(0, night).reverse().join('<br>') }; nb.onclick = () => { night = (night + 1) % (top + 1); sfx.click(); nr() }; nr()
   go.onclick = () => { arms = sel; save.set('arms', arms); start() }; render(); $('#arms').hidden = false
 }
 $('#play').onclick = () => { if (!save.get('taught', false)) { save.set('taught', true); $('#help').hidden = false; $('#help-close').onclick = choose } else choose() }
