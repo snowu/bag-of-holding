@@ -1,0 +1,30 @@
+{
+  "id": "/carry-on/breakwater/",
+  "name": "Breakwater",
+  "short_name": "Breakwater",
+  "description": "A living island in your hands. Real water, lava, fire and ice. Drag through the future, reshape the ground, then let the sea come.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0b1a30",
+  "theme_color": "#0b1a30",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

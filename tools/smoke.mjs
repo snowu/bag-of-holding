@@ -37,7 +37,7 @@ await Promise.all(GAMES.filter((g) => !only.length || only.includes(g.id)).map(a
   if (play) await play.click()
   await page.waitForTimeout(300)
   const vp = page.viewportSize()
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0, end = Date.now() + 40000; i < 120 && Date.now() < end; i++) { // 3D is slow without a GPU
     // click any visible choice/button in an overlay, else tap the canvas
     const btn = (await page.$$('.overlay:not([hidden]) button:not([hidden]):not(:disabled):not(#to-title):not(#install), #acts button, #bar:not([hidden]) button:not(:disabled)')).sort(() => Math.random() - 0.5)[0]
     if (btn && Math.random() < 0.8) { await btn.click({ timeout: 400 }).catch(() => {}) }
