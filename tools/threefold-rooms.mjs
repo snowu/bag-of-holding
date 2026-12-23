@@ -11,7 +11,7 @@ for (let g = 0; g < N; g++) for (let act = 0; act < 3; act++) {
   const r = T.rng(g * 77 + act), crew = g ? all.map((a) => [r(), a]).sort((x, y) => x[0] - y[0]).slice(0, 3 + act).map((x) => x[1]) : [...U.BASE]
   const R = { seed: g * 991 + 5, act, late: LATE, crew, up: {}, rooms: act * 4 }; for (const b of U.offers(R, act * 3, 2)) R.up[b.id] = 1
   for (const [type, layer] of [['hunt', 0], ['hunt', 1], ['bells', 1], ['flame', 2], ['elite', 2], ['hunt', 3], ['boss', 4]]) {
-    const spec = U.specOf(R, layer, g % 3, type), t0 = Date.now(), { room, way } = T.build(spec), ms = Date.now() - t0; slow = Math.max(slow, ms)
+    const spec = U.specOf(R, layer, g % 3, type); if (process.argv[4]) spec.layout = type === 'boss' ? spec.layout : process.argv[4]; const t0 = Date.now(), { room, way } = T.build(spec), ms = Date.now() - t0; slow = Math.max(slow, ms)
     const k = `${act + 1} ${type}`, q = (rows[k] ??= { n: 0, par: [0, 0, 0, 0], ms: 0, beats: 0 }); q.n++; q.ms += ms; q.par[way ? way.selves : 0]++; goalUsed.add(room.goal)
     if (!way) { unsolved++; continue } q.beats += way.beats
     // play the answer back the way a person has to: one self at a time

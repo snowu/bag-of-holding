@@ -12,7 +12,9 @@
 <style>
 :root { --bg: #10121f; --accent: #2f8f82; }
 .overlay { background: rgba(12, 13, 24, .82); }
-#title { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; justify-content: flex-end; padding-bottom: 44px; }
+#c, #o { width: 100%; height: 100%; }
+#o { pointer-events: none; }
+#title { background: linear-gradient(transparent 30%, rgba(10,11,22,.88) 66%); backdrop-filter: none; -webkit-backdrop-filter: none; justify-content: flex-end; padding-bottom: 34px; gap: 12px; }
 .overlay h1 { font-weight: 200; letter-spacing: .22em; margin-right: -.22em; font-size: clamp(32px, 10.4vw, 54px); text-shadow: none; }
 .overlay h2 { font-weight: 300; letter-spacing: .06em; }
 .choice b i { float: right; font: 600 13px system-ui; }
@@ -39,7 +41,7 @@
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c"></canvas><canvas id="o"></canvas>
 <a class="home" href="../" aria-label="All games">⌂</a>
 <button class="mute" id="mute" aria-label="Sound">🔊</button>
 <div id="bar" hidden></div>
@@ -50,6 +52,7 @@
   <button class="btn" id="resume" hidden>Continue</button>
   <button class="btn" id="play">Climb the tower</button>
   <div class="row"><button class="btn ghost" id="daily" style="min-width:140px">Daily climb</button><button class="btn ghost" id="how" style="min-width:140px">How to play</button></div>
+  <button class="btn ghost" id="kept" hidden></button>
   <button class="btn ghost" id="install" hidden>Install app</button>
 </div>
 <div class="overlay tall" id="crew" hidden><h2>Who climbs?</h2><p>Pick three. You will be all of them.</p><div class="crew" id="crew-list"></div><button class="btn ghost" id="late" hidden></button><p class="sub" id="late-rules"></p><button class="btn" id="crew-go">Climb</button></div>
@@ -61,9 +64,11 @@
   <div class="choices">
     <div class="choice"><b>Play a loop</b>Tap a neighbouring tile to step or strike, yourself to wait. Hold a tile to see what that beat would do, to everyone.</div>
     <div class="choice"><b>Rewind, and help yourself</b>Send another self into the same minute. The ones you already played repeat their moves beside you. Dotted lines show where they are headed.</div>
+    <div class="choice"><b>Ledges</b>Too high for one of you. Stand on the same tile as another self and it gives you a boost. From above you hit 1 harder, and anything shoved off a ledge tumbles for 1.</div>
+    <div class="choice"><b>Drag the timeline</b>See the minute at any beat, past or still to come. Tap a beat you have played to go back to it.</div>
     <div class="choice"><b>Chords</b>Two selves hitting the same enemy on the same beat hit harder.</div>
     <div class="choice"><b>Red tiles are promises</b>A raised blow lands one beat later on whoever stands there. Enemies included.</div>
-    <div class="choice"><b>Undo is free, loops are not</b>Take back any beat of the loop you are in, or tap the timeline to jump back. If three loops are not enough, a candle buys one self another go.</div>
+    <div class="choice"><b>Undo is free, loops are not</b>Take back any beat of the loop you are in. If three loops are not enough, a candle buys one self another go.</div>
     <div class="choice"><b>There is always a way</b>The tower has solved every room before you see it. Match its number of selves for extra sand.</div>
   </div>
   <button class="btn" id="help-close">Close</button>

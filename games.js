@@ -33,8 +33,8 @@ export const GAMES = [
     "bg": "#10121f",
     "color": "#7fe3d0",
     "orientation": "portrait",
-    "blurb": "Three of you, one minute. Hold a gate for yourself, ring bells with yourself, hand yourself the fire.",
-    "tags": "time-loop tactics · every room solvable"
+    "blurb": "Three of you, one minute, on top of a clocktower. Hold a gate for yourself, boost yourself up a ledge, and keep every minute you win as a sculpture.",
+    "tags": "3D · time-loop tactics · every room solvable"
   },
   {
     "id": "parry",

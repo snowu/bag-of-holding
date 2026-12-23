@@ -75,8 +75,13 @@ export const at = (s, x, y) => (inside(x, y) ? s.g[key(x, y)] : WALL)
 export function clone(s) {
   return { ...s, g: s.g.slice(), selves: s.selves.map((o) => ({ ...o })), foes: s.foes.map((o) => ({ ...o })), marks: s.marks.slice(), bombs: s.bombs.length ? s.bombs.map((o) => ({ ...o })) : [], bells: s.bells.length ? s.bells.map((o) => ({ ...o })) : s.bells, flame: s.flame && { ...s.flame }, did: s.did.slice() }
 }
-export const pack = (s) => ({ ...s, g: Array.from(s.g) })
-export const unpack = (s) => ({ ...s, g: Uint8Array.from(s.g) })
+export const pack = (s) => ({ ...s, g: Array.from(s.g), h: Array.from(s.h) })
+export const unpack = (s) => ({ ...s, g: Uint8Array.from(s.g), h: Uint8Array.from(s.h || new Uint8Array(N * N)) })
+// Ledges. Nobody climbs alone: a self goes up only from a tile it shares with another
+// self, which gives it a boost. Going down is free.
+export const hi = (s, x, y) => (inside(x, y) ? s.h[key(x, y)] : 0)
+export const lifted = (s, u) => s.selves.some((o) => o !== u && o.hp > 0 && o.x === u.x && o.y === u.y)
+export const reachOf = (s, u) => hi(s, u.x, u.y) + (lifted(s, u) ? 1 : 0)
 const solid = (s, x, y) => { const c = at(s, x, y); return c === WALL || c === SHUT || c === BELL }
 export const barred = (s, x, y) => { const c = at(s, x, y); return c === WALL || c === SHUT || c === BELL || c === PIT }
 export const foeAt = (s, x, y) => s.foes.find((f) => f.hp > 0 && !f.down && f.x === x && f.y === y)
@@ -139,13 +144,16 @@ function wound(s, u, f, ev) {
   }
 }
 const heavy = (f) => FOES[f.k].boss
+function tumble(s, f, by, ev) { ev.push({ t: 'drop', x: f.x, y: f.y }); hurt(s, f, 1, -1, by, ev); if (f.hp > 0 && !heavy(f)) { f.daze = Math.max(f.daze || 0, 1); clearMarks(s, f) } }
 function shove(s, f, d, n, ev) { // returns tiles moved; a pit ends it
   let moved = 0
   for (; moved < n; moved++) {
     const x = f.x + DIR[d][0], y = f.y + DIR[d][1]
     if (heavy(f) || solid(s, x, y) || foeAt(s, x, y) || selfAt(s, x, y)) break
+    if (hi(s, x, y) > hi(s, f.x, f.y)) break
     if (at(s, x, y) === PIT) { const X = f.x, Y = f.y; f.x = x; f.y = y; ev.push({ t: 'plunge', x, y }); die(s, f, -1, ev); leave(s, X, Y, ev); return n }
-    move(s, f, x, y, ev)
+    const drop = hi(s, f.x, f.y) > hi(s, x, y); move(s, f, x, y, ev)
+    if (drop) { tumble(s, f, -1, ev); return n }
   }
   return moved
 }
@@ -167,9 +175,11 @@ export function act(s, i, a, ev, free) {
   gates(s); flameTouch(s, u, ev)
 }
 function deed(s, u, a, ev, free) {
-  const d = +a[1], [dx, dy] = DIR[d] || [0, 0], back = (d + 2) % 4, plus = (free && s.up.loud ? 1 : 0) + (u.i === 2 && s.up.youth ? 1 : 0)
+  const d = +a[1], [dx, dy] = DIR[d] || [0, 0], back = (d + 2) % 4, H = reachOf(s, u); let plus = (free && s.up.loud ? 1 : 0) + (u.i === 2 && s.up.youth ? 1 : 0)
   if (a[0] === 'm') {
     const x = u.x + dx, y = u.y + dy, f = foeAt(s, x, y)
+    if (hi(s, x, y) > H && at(s, x, y) !== WALL) { ev.push({ t: 'high', i: u.i, x, y, d }); return }
+    if (hi(s, u.x, u.y) > hi(s, x, y)) plus++ // from above
     if (f) {
       ev.push({ t: 'strike', i: u.i, x: u.x, y: u.y, d })
       if (u.a === 'ward') { const n = s.up.shove ? 2 : 1, m = shove(s, f, d, n, ev); if (f.hp > 0) { if (!heavy(f)) { f.daze = Math.max(f.daze || 0, 1); clearMarks(s, f) } if (m < n || s.up.shove) hurt(s, f, 1 + plus, -1, u.i, ev) } } else hurt(s, f, 1 + plus + (u.a === 'edge' && s.up.cleave ? 1 : 0), back, u.i, ev)
@@ -180,14 +190,14 @@ function deed(s, u, a, ev, free) {
   if (!free) u.cd = cdOf(s, u.a)
   if (u.a === 'edge') {
     const max = s.up.dash4 ? 5 : 3, x0 = u.x, y0 = u.y; let end = 0, bell = null
-    for (let k = 1; k <= max; k++) { const x = x0 + dx * k, y = y0 + dy * k; if (solid(s, x, y)) { if (at(s, x, y) === BELL) bell = [x, y]; break } if (!foeAt(s, x, y) && at(s, x, y) !== PIT) end = k }
+    for (let k = 1; k <= max; k++) { const x = x0 + dx * k, y = y0 + dy * k; if (hi(s, x, y) > H) break; if (solid(s, x, y)) { if (at(s, x, y) === BELL) bell = [x, y]; break } if (!foeAt(s, x, y) && at(s, x, y) !== PIT) end = k }
     ev.push({ t: 'dash', i: u.i, x: x0, y: y0, x2: x0 + dx * end, y2: y0 + dy * end }); if (s.up.slip) u.safe = 1
     for (let k = 1; k < end; k++) hurt(s, foeAt(s, x0 + dx * k, y0 + dy * k), 1 + plus + (s.up.cleave ? 1 : 0), back, u.i, ev)
     move(s, u, x0 + dx * end, y0 + dy * end, ev)
     if (bell && Math.abs(bell[0] - u.x) + Math.abs(bell[1] - u.y) === 1) ring(s, ...bell, u.i, ev)
   } else if (u.a === 'reach') {
     let x = u.x, y = u.y, hit = false
-    for (;;) { x += dx; y += dy; if (solid(s, x, y)) { if (at(s, x, y) === BELL) { ring(s, x, y, u.i, ev); hit = true } break } const f = foeAt(s, x, y); if (f) { if (hurt(s, f, 2 + plus, back, u.i, ev) && s.up.pin && f.hp > 0 && !heavy(f)) { f.daze = 1; clearMarks(s, f) } hit = true; if (!s.up.pierce) break } }
+    for (;;) { x += dx; y += dy; if (hi(s, x, y) > H) break; if (solid(s, x, y)) { if (at(s, x, y) === BELL) { ring(s, x, y, u.i, ev); hit = true } break } const f = foeAt(s, x, y); if (f) { if (hurt(s, f, 2 + plus, back, u.i, ev) && s.up.pin && f.hp > 0 && !heavy(f)) { f.daze = 1; clearMarks(s, f) } hit = true; if (!s.up.pierce) break } }
     const end = hit && (!s.up.pierce || at(s, x, y) === BELL); ev.push({ t: 'shot', i: u.i, x: u.x, y: u.y, x2: end ? x : x - dx, y2: end ? y : y - dy })
   } else if (u.a === 'ward') { u.lure = 2; u.safe = 1; ev.push({ t: 'lure', x: u.x, y: u.y }) }
   else if (u.a === 'ember') { s.bombs.push({ x: u.x, y: u.y, n: 3, i: u.i }); ev.push({ t: 'lay', x: u.x, y: u.y }) }
@@ -195,13 +205,13 @@ function deed(s, u, a, ev, free) {
   else if (u.a === 'choir') { ev.push({ t: 'encore', x: u.x, y: u.y }); for (let j = 0; j < u.i; j++) if (s.did[j] && s.did[j] !== 'w' && s.selves[j].a !== 'choir') act(s, j, s.did[j], ev, true) }
   else { // hook and veil look for the first body in a line
     let x = u.x, y = u.y, f = null
-    for (;;) { x += dx; y += dy; if (solid(s, x, y)) break; if ((f = foeAt(s, x, y) || (u.a === 'veil' && selfAt(s, x, y)))) break }
+    for (;;) { x += dx; y += dy; if (solid(s, x, y)) break; if ((f = foeAt(s, x, y) || (u.a === 'veil' && selfAt(s, x, y)))) break; if (hi(s, x, y) > H) { x += dx; y += dy; break } }
     if (u.a === 'hook') {
       ev.push({ t: 'haul', i: u.i, x: u.x, y: u.y, x2: x, y2: y })
-      if (f && !heavy(f)) { let X = u.x + dx, Y = u.y + dy; f.daze = 1; clearMarks(s, f); const X0 = f.x, Y0 = f.y; f.x = X; f.y = Y; if (X !== X0 || Y !== Y0) leave(s, X0, Y0, ev); if (at(s, X, Y) === PIT) { ev.push({ t: 'plunge', x: X, y: Y }); die(s, f, u.i, ev) } else if (s.up.barb) hurt(s, f, 1, -1, u.i, ev) }
+      if (f && !heavy(f)) { let X = u.x + dx, Y = u.y + dy; f.daze = 1; clearMarks(s, f); const X0 = f.x, Y0 = f.y, fell = hi(s, X0, Y0) > hi(s, X, Y); f.x = X; f.y = Y; f.perch = false; if (X !== X0 || Y !== Y0) leave(s, X0, Y0, ev); if (at(s, X, Y) === PIT) { ev.push({ t: 'plunge', x: X, y: Y }); die(s, f, u.i, ev) } else if (fell) { tumble(s, f, u.i, ev); if (s.up.barb) hurt(s, f, 1, -1, u.i, ev) } else if (s.up.barb) hurt(s, f, 1, -1, u.i, ev) }
       else if (!f && s.up.reel) { x -= dx; y -= dy; while ((x !== u.x || y !== u.y) && at(s, x, y) === PIT) { x -= dx; y -= dy } move(s, u, x, y, ev) }
     } else if (f && !(f.k && heavy(f))) {
-      const X = u.x, Y = u.y; ev.push({ t: 'swap', x: X, y: Y, x2: f.x, y2: f.y }); u.x = f.x; u.y = f.y; f.x = X; f.y = Y
+      const X = u.x, Y = u.y; ev.push({ t: 'swap', x: X, y: Y, x2: f.x, y2: f.y }); u.x = f.x; u.y = f.y; f.x = X; f.y = Y; if (f.k) f.perch = false
       if (f.k) { if (s.up.cut) hurt(s, f, 1, -1, u.i, ev) } else flameTouch(s, f, ev)
     } else ev.push({ t: 'fizzle', x: u.x, y: u.y })
   }
@@ -213,9 +223,9 @@ function target(s, f) {
   return best
 }
 const distBuf = new Int8Array(N * N), queue = new Int8Array(N * N)
-function flow(s, x, y) { // steps to (x,y) round everything that cannot be walked
+function flow(s, x, y, free) { // steps to (x,y) round everything that cannot be walked
   distBuf.fill(99); let a = 0, b = 0; distBuf[key(x, y)] = 0; queue[b++] = key(x, y)
-  while (a < b) { const k = queue[a++], cx = k % N, cy = (k / N) | 0; for (const [dx, dy] of DIR) { const X = cx + dx, Y = cy + dy; if (barred(s, X, Y)) continue; const q = key(X, Y); if (distBuf[q] === 99) { distBuf[q] = distBuf[k] + 1; queue[b++] = q } } }
+  while (a < b) { const k = queue[a++], cx = k % N, cy = (k / N) | 0; for (const [dx, dy] of DIR) { const X = cx + dx, Y = cy + dy; if (barred(s, X, Y) || (!free && s.h[k] > s.h[key(X, Y)])) continue; const q = key(X, Y); if (distBuf[q] === 99) { distBuf[q] = distBuf[k] + 1; queue[b++] = q } } }
   return distBuf
 }
 const faceTo = (f, u) => { const dx = u.x - f.x, dy = u.y - f.y; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0) }
@@ -237,25 +247,25 @@ function foeTurn(s, f, ev) {
     if (u && u.hp > 0 && a && a !== 'w') {
       if (a[0] === 's') { smash(s, f); return }
       const d = (+a[1] + 2) % 4, x = f.x + DIR[d][0], y = f.y + DIR[d][1]; f.face = d
-      const o = selfAt(s, x, y); if (o) { ev.push({ t: 'blow', x, y, k: f.k, fx: f.x, fy: f.y }); for (const q of s.selves) if (q.hp > 0 && q.x === x && q.y === y) wound(s, q, f, ev) } else if (vacant(s, x, y)) move(s, f, x, y, ev)
+      const o = selfAt(s, x, y); if (o) { ev.push({ t: 'blow', x, y, k: f.k, fx: f.x, fy: f.y }); for (const q of s.selves) if (q.hp > 0 && q.x === x && q.y === y) wound(s, q, f, ev) } else if (vacant(s, x, y) && hi(s, x, y) <= hi(s, f.x, f.y)) move(s, f, x, y, ev)
     } else if (s.selves.some((o) => o.hp > 0 && Math.max(Math.abs(o.x - f.x), Math.abs(o.y - f.y)) === 1)) smash(s, f)
     return
   }
   const u = target(s, f); if (!u) return
   f.face = faceTo(f, u)
-  if (f.k === 'caller') { f.n = (f.n || 0) + 1; if (f.n % 3 === 0) for (const [dx, dy] of DIR) if (vacant(s, f.x + dx, f.y + dy)) { spawn(s, f.x + dx, f.y + dy, ev); break } }
-  const dx = u.x - f.x, dy = u.y - f.y, man = Math.abs(dx) + Math.abs(dy)
+  if (f.k === 'caller') { f.n = (f.n || 0) + 1; if (f.n % 3 === 0) for (const [dx, dy] of DIR) if (vacant(s, f.x + dx, f.y + dy) && hi(s, f.x + dx, f.y + dy) <= hi(s, f.x, f.y)) { spawn(s, f.x + dx, f.y + dy, ev); break } }
+  const dx = u.x - f.x, dy = u.y - f.y, man = Math.abs(dx) + Math.abs(dy), h0 = hi(s, f.x, f.y)
   if (f.k === 'needle' && (dx === 0 || dy === 0) && man > 0) {
     const d = faceTo(f, u); let ok = true
-    for (let k = 1; k < man; k++) if (solid(s, f.x + DIR[d][0] * k, f.y + DIR[d][1] * k)) ok = false
-    if (ok) { f.aim = true; for (let k = 1; ; k++) { const x = f.x + DIR[d][0] * k, y = f.y + DIR[d][1] * k; if (solid(s, x, y)) break; s.marks.push({ x, y, f: f.id, line: k, d }) } return }
+    for (let k = 1; k <= man; k++) { const x = f.x + DIR[d][0] * k, y = f.y + DIR[d][1] * k; if ((k < man && solid(s, x, y)) || hi(s, x, y) > h0) ok = false }
+    if (ok) { f.aim = true; for (let k = 1; ; k++) { const x = f.x + DIR[d][0] * k, y = f.y + DIR[d][1] * k; if (solid(s, x, y) || hi(s, x, y) > h0) break; s.marks.push({ x, y, f: f.id, line: k, d }) } return }
   } else if (f.k === 'maul') {
     if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1) { smash(s, f); return }
     f.n = (f.n || 0) + 1; if (f.n % 2 === 0) return
-  } else if (f.k !== 'needle' && f.k !== 'caller' && man === 1) { s.marks.push({ x: u.x, y: u.y, f: f.id }); f.aim = true; return }
-  const D = flow(s, u.x, u.y); let best = null, bs = f.k === 'caller' ? -Math.min(4, D[key(f.x, f.y)]) : f.k === 'needle' ? 98 : D[key(f.x, f.y)]
+  } else if (f.k !== 'needle' && f.k !== 'caller' && man === 1 && hi(s, u.x, u.y) <= h0) { s.marks.push({ x: u.x, y: u.y, f: f.id }); f.aim = true; return }
+  let D = flow(s, u.x, u.y); if (D[key(f.x, f.y)] === 99) D = flow(s, u.x, u.y, true); let best = null, bs = f.k === 'caller' ? -Math.min(4, D[key(f.x, f.y)]) : f.k === 'needle' ? 98 : D[key(f.x, f.y)]
   for (let d = 0; d < 4; d++) {
-    const x = f.x + DIR[d][0], y = f.y + DIR[d][1]; if (!vacant(s, x, y)) continue
+    const x = f.x + DIR[d][0], y = f.y + DIR[d][1]; if (!vacant(s, x, y) || hi(s, x, y) > h0 || (f.perch && hi(s, x, y) < h0)) continue
     let v = D[key(x, y)]; if (v === 99) continue
     if (f.k === 'caller') v = -Math.min(4, v); if (f.k === 'needle') v = (x === u.x || y === u.y ? 0 : 3) + Math.abs(v - 3) * 0.5
     if (v < bs) { bs = v; best = [x, y] }
@@ -304,7 +314,7 @@ export const usable = (s, i) => { const u = s.selves[i]; return u.cd <= 1 }
 
 // ---------- rooms ----------
 export function rng(seed) { let a = seed >>> 0; const f = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }; f.pick = (l) => l[Math.floor(f() * l.length)]; return f }
-const blank = (o) => ({ g: new Uint8Array(N * N), selves: [], foes: [], marks: [], bombs: [], bells: [], plates: [], gates: [], flame: null, altar: null, did: [], beat: 0, nid: 1, chords: 0, hold: 0, done: false, up: o.up || {}, T: o.T || 7, start: [3, 6], goal: o.goal || 'slay' })
+const blank = (o) => ({ g: new Uint8Array(N * N), h: new Uint8Array(N * N), selves: [], foes: [], marks: [], bombs: [], bells: [], plates: [], gates: [], flame: null, altar: null, did: [], beat: 0, nid: 1, chords: 0, hold: 0, done: false, up: o.up || {}, T: o.T || 7, start: [3, 6], goal: o.goal || 'slay' })
 // layout: open, vault (a wall with gates), chasm (pits), cracked, or a drawn map
 export function makeRoom(o) {
   const r = rng(o.seed)
@@ -320,10 +330,15 @@ export function makeRoom(o) {
       if (s.plates.length < gs.length) continue
       blob(2, WALL)
     } else { blob(boss ? 3 : 2 + Math.floor(r() * 4), WALL); if (L === 'chasm') blob(3 + Math.floor(r() * 3), PIT); if (L === 'cracked') blob(7 + Math.floor(r() * 4), CRACK) }
+    if (L === 'tier') { // one plateau, sometimes with a second step across the room
+      const w = 2 + Math.floor(r() * 3), d = 2 + Math.floor(r() * 2), x0 = r() < 0.4 ? Math.floor((N - w) / 2) : Math.floor(r() * (N - w + 1)), y0 = r() < 0.75 ? 0 : 1; for (let y = y0; y < y0 + d; y++) for (let x = x0; x < x0 + w; x++) if (s.g[key(x, y)] !== WALL || r() < 0.6) { s.g[key(x, y)] = FLOOR; s.h[key(x, y)] = 1 }
+      if (r() < 0.35) { const x = r() < 0.5 ? 0 : N - 1, y = 3 + Math.floor(r() * 2); for (const q of [y, y + 1]) { s.g[key(x, q)] = FLOOR; s.h[key(x, q)] = 1 } }
+    }
+    const up = (x, y) => L !== 'tier' || hi(s, x, y) === 1
     for (const p of s.plates) s.g[key(p.x, p.y)] = FLOOR
     // everything must be reachable with the gates open
     for (const t of s.gates) s.g[key(t.x, t.y)] = OPEN
-    const D = flow(s, 3, 6).slice(); let open = 0
+    const D = flow(s, 3, 6, true).slice(); let open = 0
     for (let k = 0; k < N * N; k++) if (D[k] === 99) { if (s.g[k] !== PIT) s.g[k] = WALL } else open++
     if (open < (L === 'vault' ? 28 : 31) || s.gates.some((t) => D[key(t.x, t.y)] === 99) || s.plates.some((p) => D[key(p.x, p.y)] === 99)) continue
     for (const t of s.gates) s.g[key(t.x, t.y)] = SHUT
@@ -333,19 +348,19 @@ export function makeRoom(o) {
     if (s.goal === 'bells') {
       const n = o.bells || 3; let fail = false
       for (let i = 0; i < n; i++) {
-        const q = spot((x, y) => s.g[key(x, y)] === FLOOR && s.bells.every((b) => Math.abs(b.x - x) + Math.abs(b.y - y) >= 4) && (wy === 9 || i > 0 || y < wy)); if (!q) { fail = true; break }
+        const q = spot((x, y) => s.g[key(x, y)] === FLOOR && (i > 0 || up(x, y)) && s.bells.every((b) => Math.abs(b.x - x) + Math.abs(b.y - y) >= 4) && (wy === 9 || i > 0 || y < wy)); if (!q) { fail = true; break }
         s.g[key(q[0], q[1])] = BELL; s.bells.push({ x: q[0], y: q[1], r: -1 })
       }
       for (const t of s.gates) s.g[key(t.x, t.y)] = OPEN
-      const E = flow(s, 3, 6); let cut = 0; for (let k = 0; k < N * N; k++) if (E[k] === 99 && D[k] < 99 && s.g[k] !== BELL) cut++
+      const E = flow(s, 3, 6, true); let cut = 0; for (let k = 0; k < N * N; k++) if (E[k] === 99 && D[k] < 99 && s.g[k] !== BELL) cut++
       for (const t of s.gates) s.g[key(t.x, t.y)] = SHUT
-      if (fail || cut || s.bells.some((b) => !DIR.some(([dx, dy]) => inside(b.x + dx, b.y + dy) && E[key(b.x + dx, b.y + dy)] < 99))) continue
+      if (fail || cut || s.bells.some((b) => !DIR.some(([dx, dy]) => inside(b.x + dx, b.y + dy) && hi(s, b.x + dx, b.y + dy) <= hi(s, b.x, b.y) + 1 && E[key(b.x + dx, b.y + dy)] < 99))) continue
     }
     if (s.goal === 'flame') {
-      const a = []; for (let k = 0; k < N * N; k++) if (D[k] >= 2 && D[k] <= 4 && s.g[k] === FLOOR && !s.plates.some((p) => key(p.x, p.y) === k)) a.push([k % N, (k / N) | 0]); if (!a.length) continue
+      const a = []; for (let k = 0; k < N * N; k++) if (D[k] >= 2 && D[k] <= 4 && s.g[k] === FLOOR && !s.h[k] && !s.plates.some((p) => key(p.x, p.y) === k)) a.push([k % N, (k / N) | 0]); if (!a.length) continue
       const f = r.pick(a); for (const t of s.gates) s.g[key(t.x, t.y)] = OPEN
-      const E = flow(s, f[0], f[1]).slice(); for (const t of s.gates) s.g[key(t.x, t.y)] = SHUT
-      const q = spot((x, y) => s.g[key(x, y)] === FLOOR && E[key(x, y)] >= (o.far || 4) && E[key(x, y)] < 99 && (wy === 9 || y < wy)); if (!q) continue
+      const E = flow(s, f[0], f[1], true).slice(); for (const t of s.gates) s.g[key(t.x, t.y)] = SHUT
+      const q = spot((x, y) => s.g[key(x, y)] === FLOOR && up(x, y) && E[key(x, y)] >= (o.far || 4) && E[key(x, y)] < 99 && (wy === 9 || y < wy)); if (!q) continue
       s.flame = { x: f[0], y: f[1], by: -1, had: 0, heat: 0 }; s.altar = q; const i = spots.findIndex((z) => z[0] === f[0] && z[1] === f[1]); if (i >= 0) spots.splice(i, 1)
     }
     const put = (k, q, extra) => { const f = { id: s.nid++, k, x: q[0], y: q[1], hp: FOES[k].hp, max: FOES[k].hp, face: 2, daze: 0, ...extra }; s.foes.push(f); return f }
@@ -355,7 +370,7 @@ export function makeRoom(o) {
       const opts = o.pool.filter((k) => FOES[k].cost * (FOES[k].pair ? 2 : 1) <= b + 0.3 && !((FOES[k].one || FOES[k].pair) && s.foes.some((f) => f.k === k)))
       if (!opts.length) break
       const k = r.pick(opts), behind = (x, y) => wy === 9 || y < wy || r() < 0.3; b -= FOES[k].cost * (FOES[k].pair ? 2 : 1)
-      const p = s.nid; for (let i = 0; i < (FOES[k].pair ? 2 : 1); i++) { const q = spot(behind) || spot(); put(k, q, FOES[k].pair ? { pair: p } : {}) }
+      const p = s.nid; for (let i = 0; i < (FOES[k].pair ? 2 : 1); i++) { const high = L === 'tier' && !s.foes.length && k !== 'grudge', q = (high && spot(up)) || spot(behind) || spot(); put(k, q, { ...(FOES[k].pair ? { pair: p } : {}), ...(high && hi(s, ...q) ? { perch: true } : {}) }) }
     }
     if (o.tough && s.foes.length) { const f = r.pick(s.foes); f.hp++; f.max++ }
     if (s.up.scar && s.foes.length > 1) { const f = r.pick(s.foes.filter((q) => !FOES[q.k].boss)); f.hp--; if (f.hp <= 0) s.foes = s.foes.filter((q) => q !== f && !(f.pair && q.pair === f.pair)) }
@@ -369,6 +384,7 @@ export function drawn(rows, o = {}) {
   const s = blank(o)
   rows.forEach((row, y) => [...row].forEach((q, x) => {
     const k = key(x, y)
+    if (q === '^' || q === 'D') s.h[k] = 1; if (q === 'D') q = 'B'
     if (q === '#') s.g[k] = WALL; else if (q === 'o') s.g[k] = PIT; else if (q === '~') s.g[k] = CRACK
     else if (q === 'B') { s.g[k] = BELL; s.bells.push({ x, y, r: -1 }) } else if (q === 'F') s.flame = { x, y, by: -1, had: 0, heat: 0 }; else if (q === 'A') s.altar = [x, y]
     else if (q === 'G' || q === 'H') { s.g[k] = SHUT; s.gates.push({ x, y, g: q === 'G' ? 0 : 1 }) } else if (q === 'g' || q === 'h') s.plates.push({ x, y, g: q === 'g' ? 0 : 1 })
@@ -385,11 +401,15 @@ export function drawn(rows, o = {}) {
 function options(s, i) { const u = s.selves[i]; if (u.hp <= 0) return ['w']; const A = ['w', 'm0', 'm1', 'm2', 'm3']; if (u.cd <= 1) { if (ASPECTS[u.a].dirs) A.push('s0', 's1', 's2', 's3'); else A.push('s') } return A }
 function table(room) { // walking distance between any two tiles, gates open
   const s = clone(room); for (const t of s.gates) s.g[key(t.x, t.y)] = OPEN; for (let k = 0; k < N * N; k++) if (s.g[k] === BELL) s.g[k] = FLOOR
-  const D = []; for (let k = 0; k < N * N; k++) D.push(Uint8Array.from(flow(s, k % N, (k / N) | 0))); return D
+  const D = []; for (let k = 0; k < N * N; k++) D.push(Uint8Array.from(flow(s, k % N, (k / N) | 0, true)))
+  if (s.h.some((v) => v)) { // climbing is slow: count it as three extra steps. D[from][to]
+    const A = []; for (let k = 0; k < N * N; k++) { const d = new Uint8Array(N * N).fill(99); d[k] = 0; let again = !barred(s, k % N, (k / N) | 0); while (again) { again = false; for (let q = 0; q < N * N; q++) if (d[q] < 99) for (const [dx, dy] of DIR) { const x = (q % N) + dx, y = ((q / N) | 0) + dy; if (barred(s, x, y)) continue; const z = key(x, y), c = d[q] + 1 + (s.h[z] > s.h[q] ? 3 : 0); if (c < d[z]) { d[z] = c; again = true } } } A.push(d) } return A
+  }
+  return D
 }
 const PERM = { 1: [[0]], 2: [[0, 1], [1, 0]], 3: [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] }
 function score(s, D, last) {
-  let v = 0; const live = s.selves.filter((u) => u.hp > 0), d = (u, x, y) => Math.min(12, D[key(u.x, u.y)][key(x, y)])
+  let v = 0; const live = s.selves.filter((u) => u.hp > 0), high = s.h.some((v) => v), d = (u, x, y) => { let q = Math.min(15, D[key(u.x, u.y)][key(x, y)]); if (high && q > 2 && !s.h[key(u.x, u.y)] && s.h[key(x, y)] && lifted(s, u)) q -= 2.5; return q }
   v += (s.selves.length - live.length) * 7
   for (const u of live) if (s.marks.some((m) => m.x === u.x && m.y === u.y)) v += last >= 0 && last >= u.i ? 4 : 1.5
   if (s.goal === 'bells') {
@@ -442,7 +462,7 @@ export function plan(room, order, width, seed = 1, D = table(room)) {
     for (let i = 0; i < k; i++) {
       const next = new Map()
       for (const n of live) for (const a of options(n.s, i)) {
-        const s = clone(n.s), ev = []; act(s, i, a, ev); if (a !== 'w' && ev.length && (ev[0].t === 'bump' || ev[0].t === 'fizzle')) continue
+        const s = clone(n.s), ev = []; act(s, i, a, ev); if (a !== 'w' && ev.length && (ev[0].t === 'bump' || ev[0].t === 'fizzle' || ev[0].t === 'high')) continue
         const g = sig(s), v = score(s, D, i) + j() * 1.5, old = next.get(g); if (!old || old.v > v) next.set(g, { s, rec: n.rec + a + ' ', v })
       }
       live = prune(next, i === k - 1 ? width * 2 : width)
@@ -479,9 +499,10 @@ export function build(o) {
   let spare = null, b = o.budget, lost = 0, boss = o.boss
   for (let k = 0; k < 60; k++) {
     if (spare && lost >= 9) return spare
-    const room = makeRoom({ ...o, seed: o.seed + k * 7919, budget: b, boss }), way = solve(room, o.roster, o.width || 44, o.seed + k)
+    const room = makeRoom({ ...o, seed: o.seed + k * 7919, budget: b, boss, far: o.far && Math.max(4, o.far - Math.floor(lost / 4)) }), way = solve(room, o.roster, o.width || 44, o.seed + k)
     if (way) { if (way.selves >= (o.par || 1)) return { room, way, tries: k + 1 }; if (!spare || way.selves > spare.way.selves) spare = { room, way, tries: k + 1 }; if (k >= (spare.way.selves > 1 ? 6 : 22)) return spare }
     else if (++lost % 3 === 0) { b = Math.max(o.goal === 'slay' ? 1.5 : 0, b - 0.7); if (boss) boss = { ...boss, hp: Math.max(6, Math.round(boss.hp * 0.85)) } }
   }
-  return spare || { room: makeRoom({ ...o, goal: 'slay', layout: 'open', boss: null, pool: ['husk'], budget: 2 }), way: null, tries: 60 }
+  if (spare) return spare
+  for (let k = 0; ; k++) { const room = makeRoom({ ...o, seed: o.seed + k, goal: 'slay', layout: 'open', boss: null, tough: false, pool: ['husk'], budget: 2 }), way = solve(room, o.roster, 60, k); if (way || k > 20) return { room, way, tries: 60 } }
 }
