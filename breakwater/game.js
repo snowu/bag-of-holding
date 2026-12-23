@@ -6,6 +6,7 @@ import { makeIsle, GOALS, BIOMES } from './isle.js'
 import * as U from './run.js'
 import * as A from './sound.js'
 import { makeGfx } from './gfx.js'
+import { every, keepPicture } from '../shared/core.js'
 offline('../'); installButton($('#install'))
 const save = store('breakwater'), cv = $('#c'), ov = $('#o'), c2 = ov.getContext('2d'); let gfx
 try { gfx = makeGfx(cv) } catch (e) { $('#title p').textContent = e.message + ' Breakwater needs it to draw the sea.'; $('#play').hidden = true; throw e }
@@ -201,5 +202,5 @@ function over(future, W, H) {
   if (F?.omen && !busy) for (const [l, k] of [[cur.b, 1], [cur.u, 0]]) for (const o of l) { const m = F.omen[o[0]]; if (m == null || (k && o[5] <= 0)) continue; const tall = o[1] === 'light' ? 13 : o[1] === 'crab' ? 12 : o[1] === 'stilt' ? 9 : 5.5, p = gfx.project(o[2], o[4] + tall, o[3]), y = p[1] - 6 - pul * 3; if (k) txt(m === 'full' ? '💧✓' : String(m).replace('-', '−'), p[0], y, 22, m === 'full' ? '#8ff0c0' : '#ff5a6e'); else txt(m === 'dies' ? '✕' : String(m).replace('-', '−'), p[0], y, m === 'dies' ? 19 : 14, m === 'dies' ? '#8ff0c0' : '#d5ffe9') }
   const q = S.hand[sel]; if (q) { const K = CARDS[q.id]; if (stroke) { const s = stroke.pts, e = s[s.length - 1]; if (K.shape === 'line') path(s, K.r, K.color); else if (K.shape === 'swipe') { ring(...(q.id === 'gale' && s.length > 1 ? [(s[0][0] + e[0]) / 2, (s[0][1] + e[1]) / 2] : s[0]), K.r, K.color, 2, K.color + '22'); if (s.length > 1) arrow(s[0], e, '#fff', 7) } else if (K.shape === 'spot') { ring(...e, K.r + (q.up && ['frost', 'quake', 'grove'].includes(q.id) ? 3 : 0), K.color, 3, K.color + '33'); const p = P(...e); c2.fillStyle = '#fff'; c2.beginPath(); c2.arc(p[0], p[1], 3, 0, 7); c2.fill() } } }
 }
-title(); let last = performance.now(); const tick = (t) => { const dt = clamp((t - last) / 1000, 0, 0.1); last = t; update(dt); render(); requestAnimationFrame(tick) }; requestAnimationFrame(tick)
+title(); keepPicture(cv); every((raw) => { const dt = Math.min(raw, 0.1); try { update(dt) } finally { render() } })
 window.__bw = { get R() { return R }, set R(v) { R = v }, get S() { return S }, get F() { return F }, get mode() { return mode }, get busy() { return busy }, get view() { return view }, set view(v) { view = v }, get plays() { return plays }, set speed(v) { speed = v }, gfx, save, setSail, enter, toybox, title, play, commit, turn, select: (i) => { sel = i; hud() }, U }

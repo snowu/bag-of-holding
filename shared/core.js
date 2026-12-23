@@ -226,6 +226,19 @@ export const sfx = {
   win() { [0, 1, 2, 3, 4].forEach((i) => tone({ type: 'square', f: [523, 659, 784, 1047, 1319][i], d: 0.14, v: 0.12, delay: i * 0.09 })) },
 }
 
+// ---------- a loop that cannot die ----------
+// One bad frame must never freeze a game: the next frame is booked before this one runs,
+// and a fault says so on screen, where a person can read it out.
+let told = 0
+export function trouble(e, text) {
+  const s = text || `Something broke: ${e?.message || e}`; console.warn(s, e?.stack || ''); if (told++ > 2) return
+  const d = document.createElement('div'); d.className = 'trouble'; d.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(56px + env(safe-area-inset-top));z-index:50;background:#2a1020ee;color:#ffe3e8;border:1px solid #ff7a8a88;border-radius:12px;padding:10px 12px;font:500 13px system-ui;display:flex;gap:10px;align-items:center'
+  const t = document.createElement('span'); t.style.flex = '1'; t.textContent = s; const b = document.createElement('button'); b.textContent = 'Reload'; b.style.cssText = 'border:0;border-radius:8px;padding:8px 12px;font:600 13px system-ui'; b.onclick = () => location.reload(); d.append(t, b); d.onclick = (q) => { if (q.target !== b) d.remove() }; document.body.append(d); if (text) setTimeout(() => d.remove(), 9000)
+}
+export function every(fn) { let last = performance.now(); const go = (t) => { requestAnimationFrame(go); const dt = Math.max(0, (t - last) / 1000); last = t; try { fn(dt) } catch (e) { trouble(e) } }; requestAnimationFrame(go) }
+// Phones sometimes take the 3D picture away. Ask for it back, and reload once it is.
+export function keepPicture(cv) { cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); trouble(null, 'The phone dropped the 3D picture. Getting it back…') }); cv.addEventListener('webglcontextrestored', () => location.reload()) }
+
 // ---------- offline + install ----------
 // Every page registers the same root service worker, which precaches the
 // whole arcade: installing (or just opening) any game saves all of them.

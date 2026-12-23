@@ -4,6 +4,7 @@ import * as S from './sim.js'
 import { makeTable, SHAPES } from './table.js'
 import * as U from './run.js'
 import { makeGfx, hex } from './gfx.js'
+import { every, keepPicture } from '../shared/core.js'
 
 offline('../'); installButton($('#install'))
 const save = store('carom-2'), old = store('carom'), { FOES, MATES, CHARMS, HEROES, DT } = S, TAU = Math.PI * 2, hyp = Math.hypot
@@ -58,25 +59,29 @@ function hear(e) {
   else if (e.k === 'tilt') { pop(x, y, z + 8, 'THE TABLE TILTS', '#ffd76a', 20, 5); tone({ type: 'sawtooth', f: 60, f2: 90, d: 0.9, v: 0.2 }); gfx.cam.shake = 1.5 }
   else if (e.k === 'born') { rings.push({ x, y, t: 0, R: 12, c: [1.2, .9, .4], l: 0.5 }); sfx.power() }
   else if (e.k === 'spit') sfx.zap()
+  else if (e.k === 'go') tone({ noise: true, f: 500, f2: 1400, d: 0.12, v: 0.12, filter: 'bandpass', q: 3 })
+  else if (e.k === 'winded') { pop(x, y, z + 8, 'WINDED', '#ffe066', 18, 4); tone({ type: 'sine', f: 330, f2: 160, d: 0.4, v: 0.2 }) }
+  else if (e.k === 'gulp') { pop(x, y, z + 8, 'STUCK IN THE HOLE', '#ffd76a', 18, 5); tone({ type: 'sine', f: 120, f2: 45, d: 0.4, v: 0.45 }); gfx.cam.shake = 1.8 }
 }
 
 // ---------- the table ----------
 const keep = () => { if (R && !toy) save.set('run', { R, B: B && !B.over ? { ...B, T: 0, me: 0, ev: [] } : null }) }
 function sit(kind) { B = makeTable(R, kind); lesson = !toy && !save.get('taught') ? 1 : 0; settle() }
 function settle() { gfx.load(B, B.act); mode = 'play'; Q.clear(); pops.length = sparks.length = arcs.length = rings.length = trail.length = 0; picked = aim = hold = null; endT = 0; acc = 0; dim = 1; hide(); $('#hud').hidden = false; $('#toys').hidden = !toy; plan(); keep(); hud() }
-function plan() { plans = S.foes(B).map((e) => ({ id: e.id, ...S.intent(B, e) })).filter((q) => q.p) }
+function plan() { plans = S.foes(B).map((e) => ({ id: e.id, fan: S.fanOf(B, e), ...S.intent(B, e) })).filter((q) => q.p) }
 function fire(ang, pow) { picked = null; view = null; S.shoot(B, ang, pow, spin[0], spin[1]); if (B.shots === 0 && lesson === 1) lesson = 2; hud() }
 const hyphen = (n) => `<b>${n}</b>`
 function tip() {
   if (B.over || !B) return ''
   if (picked && B.phase === 'aim') { const F = FOES[picked.foe] || MATES[picked.mate]; return hyphen(F.name) + ' ' + (F.tip || F.text) + (F.dmg ? ` Hits for ${F.dmg}.` : '') }
   if (B.phase === 'roll') return B.skill && !B.me.spent ? (lesson ? hyphen('Hold the screen: time stops.') + ' Let go to use your skill.' : `Hold · ${HEROES.find((h) => h.id === B.hero).skill}`) : ''
-  if (B.phase === 'foes') return lesson ? 'Now they go. ' + hyphen('Each follows its arrow') + ', from wherever you left it.' : ''
+  if (B.phase === 'foes') return lesson ? 'Now they go, nearest first. ' + hyphen('Each picks its best line inside its fan.') : ''
   if (B.kind === 'trick') return `Pot all three stars. ${hyphen(B.tries + (B.tries === 1 ? ' shot' : ' shots'))} left.`
   if (lesson === 1) return hyphen('Pull back anywhere, like a slingshot.') + ' The holes swallow anyone. You too.'
-  if (lesson && B.turn === 2) return 'The arrows are promises. ' + hyphen('Bump a monster and it still goes that way') + ', into a hole if you like.'
+  if (lesson && B.turn === 2) return 'A red fan is how far a monster can turn. ' + hyphen('Stop outside it') + ', or behind something, and it cannot reach you straight.'
   if (lesson && B.turn === 3) return 'Drag the dot on the small ball to add spin. ' + hyphen('Low: come back. High: follow through.')
   if (lesson && B.turn === 4) { save.set('taught', true); return 'Touch a brazier and you burn, and so does ' + hyphen('everything you touch') + '. Tap anyone to read them.' }
+  const big = S.foes(B).find((e) => FOES[e.foe].boss); if (big && big.winded) return hyphen(FOES[big.foe].name + ' is winded.') + ' Every hit does 1 more.'; if (big && B.turn <= 3) return hyphen(FOES[big.foe].name) + ' ' + FOES[big.foe].tip
   if (S.foes(B).some((e) => e.foe === 'house') && B.tilt[0]) return 'The table leans. Everything rolls with it.'
   return ''
 }
@@ -151,7 +156,7 @@ function render(dt) {
   let tx = 0, tz = 0, d = tall ? 284 : 272, p = 1.13, y = 0; const me = B.me; if (title) { d = 205; p = 0.72; y = Math.sin(now * 0.07) * 0.8 + 0.5 } else if (hold || slowT > 0) { const f = hold ? 0.5 : 0.35; tx = (me.x - 50) * f; tz = (me.y - 75) * f; d *= hold ? 0.8 : 0.86; p = 1.0 } else if (B.phase !== 'aim') { tx = (me.x - 50) * 0.05; tz = (me.y - 75) * 0.05 } y += B.tilt[0] * 0.6
   const k = 1 - Math.exp(-dt * (hold ? 9 : 4)); sm.tx += (tx - sm.tx) * k; sm.tz += (tz - sm.tz) * k; sm.d += (d - sm.d) * k; sm.p += (p - sm.p) * k; sm.y += (y - sm.y) * k; c.tx = sm.tx; c.tz = sm.tz; c.dist = sm.d; c.pitch = sm.p; c.yaw = sm.y; c.cy = title ? 0.36 : tall ? 0.485 : 0.5; c.shake *= Math.exp(-dt * 7)
   const t = now, aiming = aim && aim.pow > 0
-  if (B.phase === 'aim' && !title && !B.over) for (const q of plans) { const e = B.balls.find((b) => b.id === q.id); if (!e) continue; arrow(q.p, 1.15, q.pot ? [.95, .8, .3] : [1, .36, .26], picked === e ? 0.95 : aiming ? 0.32 : 0.55, t * 1.5) }
+  if (B.phase === 'aim' && !title && !B.over) for (const q of plans) { const e = B.balls.find((b) => b.id === q.id); if (!e) continue; const al = picked === e ? 0.95 : aiming ? 0.3 : 0.5, c = q.pot ? [.95, .8, .3] : [1, .36, .26]; arrow(q.p.slice(0, 9), 1.15, c, al, t * 1.5); if (q.fan && q.fan < 3) { const p = [], R = e.r + (picked === e ? 34 : 20); for (let i = -8; i <= 8; i++) { const a = e.a + i / 8 * q.fan; p.push([e.x + Math.cos(a) * R, e.y + Math.sin(a) * R]) } line(p, 0.5, c, al, { ground: true, lift: 0.4 }); for (const s of [-1, 1]) { const a = e.a + s * q.fan; line([[e.x + Math.cos(a) * (e.r + 1), e.y + Math.sin(a) * (e.r + 1)], [e.x + Math.cos(a) * R, e.y + Math.sin(a) * R]], 0.4, c, al * 0.8, { ground: true, lift: 0.4 }) } } }
   if (B.phase === 'aim' && !title) for (const e of S.foes(B)) { const F = FOES[e.foe]; if (F.act === 'hop') circle(e.at[0], e.at[1], 17, 0.5, [.75, .95, .3], 0.5, { dash: 6, off: t }); if (e.foe === 'fuse') circle(e.x, e.y, 26, 0.5, [1, .55, .2], e.count <= 1 ? 0.8 : 0.22, { dash: 6, off: t }); if (F.shield && e.a != null) { const pts = []; for (let i = -8; i <= 8; i++) { const a = e.a + i / 8 * 1.1; pts.push([e.x + Math.cos(a) * (e.r + 1.6), e.y + Math.sin(a) * (e.r + 1.6), e.z]) } line(pts, 0.9, [.75, .9, 1], 0.95) } }
   let cue = null
   if (aiming) { view = view || S.foresee(B, aim.ang, aim.pow, spin[0], spin[1]); for (const l of view.lines) { if (l.p.length < 2) continue; line(l.p, l.me ? 0.62 : 0.8, l.me ? [1, 1, 1] : [1, .84, .4], l.me ? 0.92 : 0.8, { dash: l.me ? 4.2 : 0, off: t * 2, fade: l.me ? 0.25 : 0.6 }) } const [x, y2, z] = view.hit ? [view.hit.x, view.hit.y, view.hit.z] : view.end; const pts = []; for (let i = 0; i <= 24; i++) pts.push([x + Math.cos(i / 24 * TAU) * me.r, y2 + Math.sin(i / 24 * TAU) * me.r, z]); line(pts, 0.42, view.hit?.fall ? [1, .25, .3] : [1, 1, 1], 0.95)
@@ -172,7 +177,7 @@ function over2d(title) {
   const r = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight; if (ov.width !== (W * r | 0) || ov.height !== (H * r | 0)) { ov.width = W * r; ov.height = H * r } cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, W, H); if (title || mode !== 'play') return
   cx.textAlign = 'center'; cx.textBaseline = 'middle'; const label = (s, x, y, c, f) => { cx.font = f; cx.lineWidth = 4; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(8,4,6,.85)'; cx.strokeText(s, x, y); cx.fillStyle = c; cx.fillText(s, x, y) }
   for (const e of B.balls) { if (!e.foe || e.drop) continue; const [x, y] = gfx.project(e.x, e.y + e.r * 0.9, e.z - e.r * 0.4); cx.globalAlpha = e.solid === false ? 0.5 : 1; const w = Math.max(20, 9 + String(e.hp).length * 8); cx.fillStyle = 'rgba(8,4,8,.82)'; cx.beginPath(); cx.roundRect(x - w / 2, y - 1, w, 15, 7.5); cx.fill(); cx.fillStyle = e.hp < e.max ? '#ff9aa6' : '#fff'; cx.font = '700 12px system-ui'; cx.fillText(e.hp, x, y + 7)
-    if (B.phase === 'aim') { const F = FOES[e.foe], s = e.frost && F.el !== 'frost' ? '❄️' : e.foe === 'fuse' ? '💣' + e.count : F.act === 'hunt' || (F.act === 'house' && e.mode === 0) ? '👁' : e.foe === 'house' && e.mode === 2 ? '📣' : F.act === 'spit' ? '🎯' : F.act === 'heal' ? '➕' : F.act === 'hop' ? '⤴' : ''; if (s) { const [u, v] = gfx.project(e.x, e.y - e.r, e.z + e.r); label(s, u, v - 7, '#ffd9a0', '700 14px system-ui') } } }
+    if (B.phase === 'aim') { const F = FOES[e.foe], s = e.winded ? '💫' : e.frost && F.el !== 'frost' ? '❄️' : e.foe === 'fuse' ? '💣' + e.count : F.act === 'hunt' || (F.act === 'house' && e.mode === 0) ? '👁' : e.foe === 'house' && e.mode === 2 ? '📣' : F.act === 'spit' ? '🎯' : F.act === 'heal' ? '➕' : F.act === 'hop' ? '⤴' : ''; if (s) { const [u, v] = gfx.project(e.x, e.y - e.r, e.z + e.r); label(s, u, v - 7, '#ffd9a0', '700 14px system-ui') } } }
   cx.globalAlpha = 1
   if (aim?.pow && view) { const h = view.hit, [x, y] = h ? gfx.project(h.x, h.y, h.z + 5) : [0, 0]; if (h?.fall) label('you fall in', x, y - 22, '#ff6a78', '800 14px system-ui'); else if (h?.deny) label(h.deny.s, x, y - 24, '#b9dcff', '800 14px system-ui') }
   if (B.phase === 'roll' && B.combo > 1) { const s = 34 + Math.min(34, B.combo * 4); cx.globalAlpha = 0.9; label(`${B.combo} hits`, W / 2, H - 78, B.combo > 5 ? '#ff7a4a' : '#ffd76a', `italic 900 ${s}px Georgia, serif`); cx.globalAlpha = 1 }
@@ -212,5 +217,5 @@ $('#play').onclick = () => start(); $('#daily').onclick = () => start(true); $('
 $('#resume').onclick = () => { const s = save.get('run'); if (!s) return title(); R = s.R; toy = false; if (s.B) { B = s.B; S.wake(B); B.ev = []; settle() } else go() }
 $('#quit').onclick = () => { if (toy) return title(); keep(); title() }
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { aim = null; view = null } })
-title(); let last = performance.now(); const tick = (t) => { const dt = clamp((t - last) / 1000, 0, 0.1); last = t; if (!document.hidden) { update(Math.min(dt, 0.05)); render(dt) } requestAnimationFrame(tick) }; requestAnimationFrame(tick)
+title(); keepPicture($('#c')); every((raw) => { const dt = Math.min(raw, 0.1); if (document.hidden) return; try { update(Math.min(dt, 0.05)) } finally { render(dt) } })
 window.__carom = { get B() { return B }, get R() { return R }, get mode() { return mode }, get frames() { return frames }, set speed(v) { speed = v }, S, U, gfx, save, fire, sit, add, set R(v) { R = v }, title, go, setView(a, p, sx = 0, sy = 0) { spin = [sx, sy]; aim = a == null ? null : { x: 0, y: 0, pow: p, ang: a }; view = null; hud() }, setHold(x, y) { hold = x == null ? null : { x, y } }, load(b) { B = b; settle() }, skill: (x, y) => S.useSkill(B, x, y), render, update }

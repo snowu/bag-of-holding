@@ -12,8 +12,9 @@
 <style>
 :root { --bg: #10121f; --accent: #2f8f82; }
 .overlay { background: rgba(12, 13, 24, .82); }
-#c, #o { width: 100%; height: 100%; }
-#o { pointer-events: none; }
+#f[hidden] { display: none; }
+#c, #o, #f { width: 100%; height: 100%; }
+#o, #f { pointer-events: none; }
 #title { background: linear-gradient(transparent 30%, rgba(10,11,22,.88) 66%); backdrop-filter: none; -webkit-backdrop-filter: none; justify-content: flex-end; padding-bottom: 34px; gap: 12px; }
 .overlay h1 { font-weight: 200; letter-spacing: .22em; margin-right: -.22em; font-size: clamp(32px, 10.4vw, 54px); text-shadow: none; }
 .overlay h2 { font-weight: 300; letter-spacing: .06em; }
@@ -41,7 +42,7 @@
 </style>
 </head>
 <body>
-<canvas id="c"></canvas><canvas id="o"></canvas>
+<canvas id="c"></canvas><canvas id="f" hidden></canvas><canvas id="o"></canvas>
 <a class="home" href="../" aria-label="All games">⌂</a>
 <button class="mute" id="mute" aria-label="Sound">🔊</button>
 <div id="bar" hidden></div>
@@ -52,7 +53,7 @@
   <button class="btn" id="resume" hidden>Continue</button>
   <button class="btn" id="play">Climb the tower</button>
   <div class="row"><button class="btn ghost" id="daily" style="min-width:140px">Daily climb</button><button class="btn ghost" id="how" style="min-width:140px">How to play</button></div>
-  <button class="btn ghost" id="kept" hidden></button>
+  <div class="row"><button class="btn ghost" id="view">View: 3D</button><button class="btn ghost" id="kept" hidden></button></div>
   <button class="btn ghost" id="install" hidden>Install app</button>
 </div>
 <div class="overlay tall" id="crew" hidden><h2>Who climbs?</h2><p>Pick three. You will be all of them.</p><div class="crew" id="crew-list"></div><button class="btn ghost" id="late" hidden></button><p class="sub" id="late-rules"></p><button class="btn" id="crew-go">Climb</button></div>

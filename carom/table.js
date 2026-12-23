@@ -19,7 +19,7 @@ export const POOL = [['bully', 'imp', 'spit', 'fuse', 'ember', 'shell'], ['bully
 const BOSS = ['eight', 'queen', 'house']
 export function makeTable(R, kind) {
   const act = R.act, hero = HEROES.find((h) => h.id === R.hero)
-  const B = { rs: (R.seed ^ Math.imul(R.floor + 7, 2654435761)) >>> 0, kind, act, hero: R.hero, ch: R.charms, hp: R.hp, maxHp: R.maxHp, shield: R.charms.includes('pad') ? 3 : 0, turn: 0, t: 0, clock: 0, phase: 'set', tilt: [0, 0], balls: [], posts: [], spin: [], pads: [], warps: [], boom: [], ev: [], out: [], combo: 0, heat: 0, rails: 0, hits: 0, skill: 1, dealt: 0, took: 0, kills: 0, pots: 0, pay: 0, fell: 0, shots: 0, best: 0, over: null }
+  const B = { rs: (R.seed ^ Math.imul(R.floor + 7, 2654435761)) >>> 0, kind, act, hero: R.hero, ch: R.charms, hp: R.hp, maxHp: R.maxHp, shield: R.charms.includes('pad') ? 3 : 0, turn: 0, t: 0, clock: 0, phase: 'set', tilt: [0, 0], line: [], lvl: R.late, balls: [], posts: [], spin: [], pads: [], warps: [], boom: [], ev: [], out: [], combo: 0, heat: 0, rails: 0, hits: 0, skill: 1, dealt: 0, took: 0, kills: 0, pots: 0, pay: 0, fell: 0, shots: 0, best: 0, over: null }
   const r = () => rng(B), pick = (a) => a[(r() * a.length) | 0], boss = kind === 'boss' && BOSS[act]
   B.shape = R.shape || (kind === 'boss' ? ['flat', 'mound', 'flat'][act] : R.floor === 1 ? 'mound' : pick(ACT[act])); const S = SHAPES[B.shape]
   B.feats = S.f(r).filter((f) => f.k !== 'bowl'); B.T = ground(B.feats); B.pockets = PO[boss ? 'four' : pick(S.po)].map(([x, y]) => ({ x, y, r: 6.8 }))

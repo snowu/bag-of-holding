@@ -3,6 +3,8 @@ import { renderMap } from '../shared/map.js'
 import * as T from './sim.js'
 import * as U from './run.js'
 import { makeGfx, hex, LH } from './gfx.js'
+import { makeFlat } from './flat.js'
+import { every, trouble } from '../shared/core.js'
 
 offline('../')
 installButton($('#install'))
@@ -11,7 +13,13 @@ const TAU = Math.PI * 2, ROMAN = ['I', 'II', 'III']
 
 // R: the climb, saved after every beat. G: the room on screen.
 let R = null, G = null, now = 0, phase = 'title', anim = null, aimSkill = false, hold = null, note = null, rewind = null, fore = null, replay = null, waitTo = 0
-let gfx; try { gfx = makeGfx($('#c')) } catch (e) { $('#title').innerHTML = `<h2>Threefold needs a newer browser</h2><p>${e.message}</p>`; throw e }
+let gfx, flat = null, solid = null, drops = 0
+const useFlat = (why) => { if (gfx?.flat) return; $('#f').hidden = false; $('#c').style.opacity = 0; swap(flat || (flat = makeFlat($('#f')))); if (why) trouble(null, why) }
+const useSolid = () => { $('#f').hidden = true; $('#c').style.opacity = 1; swap(solid || (solid = makeGfx($('#c')))) }
+let rib, D; const swap = (n) => { if (gfx) Object.assign(n.cam, gfx.cam); gfx = n; rib = n.ribs; D = n.dots }
+if (save.get('flat', false)) useFlat(); else try { useSolid() } catch (e) { useFlat('No 3D on this phone, so here is the simple view.') }
+$('#c').addEventListener('webglcontextlost', (e) => { e.preventDefault(); solid = null; drops++; useFlat('Your phone dropped the 3D picture. Carrying on in the simple view.') })
+$('#c').addEventListener('webglcontextrestored', () => { if (drops < 3 && !save.get('flat', false)) try { useSolid() } catch { useFlat() } })
 let scrub = null, statue = null, demo = null
 const col = (a) => ASPECTS[a].color, S0 = () => ACTS[R ? R.act : 0]
 const candles = (n) => (n > 0 ? '🕯️'.repeat(n) : 'no candles left')
@@ -23,7 +31,7 @@ function pump() { if (busy || !queue.length) return; busy = queue.shift(); worke
 function order(spec, urgent) {
   const k = JSON.stringify(spec); const old = built.get(k)
   if (old) { if (urgent) { const j = queue.findIndex((q) => q.k === k); if (j > 0) queue.unshift(...queue.splice(j, 1)) } return old }
-  if (!worker) { worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { const b = busy; busy = null; b.res(data); pump() } }
+  if (!worker) { worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault?.(); worker = null; const l = busy ? [busy, ...queue] : [...queue]; busy = null; queue = []; for (const q of l) setTimeout(() => { const o = T.build(q.spec); q.res({ room: T.pack(o.room), way: o.way }) }, 30) }; worker.onmessage = ({ data }) => { const b = busy; busy = null; b.res(data); pump() } }
   const p = new Promise((res) => { const j = { id: ++jid, spec, k, res }; urgent ? queue.unshift(j) : queue.push(j) }); built.set(k, p); pump(); return p
 }
 
@@ -103,7 +111,8 @@ function actionFor(x, y) {
   return A.dirs && ready && (T.foeAt(top(), x, y) || (u.a === 'reach' && c === T.BELL)) ? 's' + d : null
 }
 function commit(a) {
-  if (phase !== 'play' || anim) return
+  if (anim) land()
+  if (phase !== 'play') return
   const m = push(a); aimSkill = false; fore = null; scrub = null
   if (m.ev.some((v) => v.t === 'high' && v.i === G.cur.i)) say('Too high alone. It climbs only if another of you shares its tile on this beat. A later loop could.', 5)
   anim = { ...m, t0: now, dur: 0.2, played: false }; tick(m.a, actsAt(m.a.beat, a)); bar(); store2()
@@ -112,8 +121,10 @@ function commit(a) {
 const VOICE = { edge: [523, 'triangle'], reach: [392, 'sine'], ward: [196, 'triangle'], ember: [262, 'sawtooth'], hook: [330, 'square'], veil: [440, 'sine'], still: [587, 'sine'], choir: [294, 'triangle'] }
 function voice(a, n, v = 1) { const [f, type] = VOICE[a]; tone({ type, f: f * Math.pow(2, [0, 2, 4, 7, 9, 12][n % 6] / 12), d: 0.32, v: (type === 'sine' || type === 'triangle' ? 0.16 : 0.05) * v }) }
 function tick(s, acts) { tone({ noise: true, f: 3200, d: 0.03, v: 0.12, filter: 'highpass' }); acts.forEach((x, i) => { if (x && s.selves[i]?.hp > 0) voice(s.selves[i].a, x === 'w' ? 0 : x[0] === 's' ? 5 : 1 + +x[1], x === 'w' ? 0.35 : 1) }) }
+// Whatever is still moving arrives now, so a quick finger is never ignored.
+function land() { const m = anim; if (!m) return; anim = null; if (!m.played) playFx(m.ev); G.view = m.b; if (phase === 'play') settle() }
 function undo(to) {
-  scrub = null
+  scrub = null; if (anim) land()
   if (!G?.cur || anim || !['play', 'ended'].includes(phase)) return
   waitTo = 0
   if (!G.cur.rec.length) { if (G.order.length >= 3 || G.cur.i < G.order.length) return; G.cur = null; phase = 'choose'; G.view = bare(); look(); bar(); store2(); return }
@@ -244,7 +255,7 @@ function bar() {
 }
 
 // ---------- the stage ----------
-const ov = $('#o'), cx = ov.getContext('2d'), rib = gfx.ribs, V = { w: innerWidth, h: innerHeight }; let nr = 0, line = null
+const ov = $('#o'), cx = ov.getContext('2d'), V = { w: innerWidth, h: innerHeight }; let nr = 0, line = null
 const GATE = ['#e8c766', '#8fd0ff'], COL = new Map(), C3 = (h) => { if (!COL.has(h)) COL.set(h, hex(h)); return COL.get(h) }, RED = [1, .2, .18], WHITE = [1, 1, .95], GOLD = [1, .85, .35]
 const SKIN = { husk: '#cfc4a8', needle: '#ffd9b0', maul: '#c98f80', mirror: '#b9c6d8', twin: '#cfeaff', caller: '#b79cf0', grudge: '#c9606a', flicker: '#b9b0ff', lantern: '#ffe2a0', fuse: '#b9a26a', hour: '#ffffff', under: '#8a7ab8', midnight: '#ffffff' }
 let stage = null // the state everything stands on
@@ -299,7 +310,7 @@ function scene() { // which two moments are on stage, and how far between them
   return o
 }
 const line3 = () => [...G.cur.hist.map((h) => h.s), ...((fore || (fore = forecast(top()))).states || []).slice(1)]
-const cv3 = { d: 26, cy: 0.4, p: 0.98, y: 0, ty: 0 }, lights = []; let D = gfx.dots, nd = 0, flash = 0, slowmo = 0
+const cv3 = { d: 26, cy: 0.4, p: 0.98, y: 0, ty: 0 }, lights = []; let nd = 0, flash = 0, slowmo = 0
 const dot = (x, y, z, r, c, a, add = true) => { if (nd >= gfx.PM) return; const o = nd++ * 8; D[o] = x - 3; D[o + 1] = z; D[o + 2] = y - 3; D[o + 3] = r; D[o + 4] = c[0]; D[o + 5] = c[1]; D[o + 6] = c[2]; D[o + 7] = a + (add ? 1 : 0) }
 const light = (x, y, z, s, c) => lights.push([x, y, z, s, c])
 function render(dt) {
@@ -435,15 +446,18 @@ function hud(Q) {
 function wrap(s, bottom) { const c = cx; c.font = '500 14px system-ui'; const L = []; let l = ''; for (const q of s.split(' ')) { if (c.measureText(l + q).width > V.w - 44) { L.push(l); l = '' } l += q + ' ' } L.push(l); const h = L.length * 18 + 10, w = Math.max(...L.map((q) => c.measureText(q).width)) + 24; c.fillStyle = 'rgba(8,9,20,.82)'; c.beginPath(); c.roundRect(V.w / 2 - w / 2, bottom - h, w, h, 11); c.fill(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ece8f8'; L.forEach((q, i) => c.fillText(q, V.w / 2, bottom - h + 14 + i * 18)) }
 
 // ---------- time ----------
-let frames = 0, slowF = 0.016, padT = 0, tock = 0
+let frames = 0, slowF = 0.016
+// Real time between frames decides how fine the picture is; hopeless phones get the simple one.
+function pace(raw) { if (raw > 1 || gfx.flat) { frames = 0; return } frames++; slowF = slowF * 0.92 + raw * 0.08; if (slowF < 0.027 || frames < (slowF > 0.06 ? 20 : 60)) return; if (gfx.qual > 0.4) { gfx.quality(gfx.qual * (slowF > 0.06 ? 0.6 : 0.82)); frames = 0; slowF = 0.02 } else if (slowF > 0.11 && frames > 50 && !navigator.webdriver) useFlat('3D was crawling on this phone, so here is the simple view. You can switch back on the title screen.') }
+let padT = 0, tock = 0
 const PADS = [[220, 277, 330], [196, 247, 311], [185, 233, 277]]
 function update(dt) {
-  now += dt; flash *= Math.exp(-dt * 8); frames++; slowF = slowF * 0.95 + dt * 0.05; if (frames > 90 && slowF > 0.027 && gfx.qual > 0.5) { gfx.quality(gfx.qual * 0.82); frames = 0 }
+  now += dt; flash *= Math.exp(-dt * 8); 
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; if ((s.t += dt) > s.l) { sparks[i] = sparks[sparks.length - 1]; sparks.pop(); continue } s.vz -= s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; const f = ht(Math.round(s.x), Math.round(s.y)); if (s.z < f && s.z > f - 0.3 && s.vz < 0) { s.vz *= -0.4; s.vx *= 0.6; s.vy *= 0.6; s.z = f } }
   for (const [L, m] of [[rings, null], [pops, 0.95]]) for (let i = L.length - 1; i >= 0; i--) if ((L[i].t += dt) > (m || L[i].l)) L.splice(i, 1)
   if (!sfx.muted && phase !== 'title') { if ((padT -= dt) < 0) { padT = 5.5; const p = PADS[R?.act || 0], k = [1, 0.89, 0.75, 1.12][(Math.random() * 4) | 0]; p.forEach((f, i) => tone({ type: 'sine', f: f * k / 2, d: 6, v: 0.028, delay: i * 0.3 })) } if ((tock -= dt) < 0) { tock = 1; tone({ noise: true, f: Math.floor(now) % 2 ? 2600 : 2000, d: 0.02, v: 0.03, filter: 'bandpass', q: 6 }) } }
   if (statue) { statue.yaw += statue.spin * dt; if (phase === 'statue' && now - statue.t0 > 6.5) uncarve() }
-  if (anim) { if (!anim.played && now - anim.t0 > anim.dur * 0.4) { anim.played = true; playFx(anim.ev) } if (now - anim.t0 >= anim.dur) { const b = anim.b; anim = null; G.view = b; if (phase === 'play') settle() } }
+  if (anim) { if (!anim.played && now - anim.t0 > anim.dur * 0.4) { anim.played = true; playFx(anim.ev) } if (now - anim.t0 >= anim.dur) land() }
   if (rewind && now - rewind.t0 >= rewind.dur) endRewind()
   if (replay) replayStep()
 }
@@ -453,7 +467,7 @@ const cv = $('#c'), tile = (e) => gfx.pick(e.clientX, e.clientY, ht) || [-1, -1]
 function aimAt(x, y) { const a = actionFor(x, y); hold.a = a; hold.peek = a ? peek(a) : null }
 const onLine = (e) => line && G?.cur && e.clientY > line.y0 - 14 && e.clientY < line.y0 + line.n * line.rh && e.clientX > line.x0 - 8 && e.clientX < line.x0 + line.cw * G.T + 8, beatAt = (e) => clamp((e.clientX - line.x0) / line.cw, 0, G.T)
 cv.addEventListener('pointerdown', (e) => {
-  if (!G) return; cv.setPointerCapture(e.pointerId)
+  if (!G) return; try { cv.setPointerCapture(e.pointerId) } catch {} if (anim && !rewind) land()
   if (statue) { turn3 = { x: e.clientX, m: 0 }; statue.spin = 0; return } if (replay) return skipReplay()
   if ((phase === 'play' || phase === 'ended') && !anim && onLine(e)) { scrub = { k: beatAt(e), x: e.clientX, id: e.pointerId, tap: true }; return }
   const [x, y] = tile(e), f = T.inside(x, y) && T.foeAt(G.view, x, y); if (f && (phase !== 'play' || Math.abs(x - me().x) + Math.abs(y - me().y) > 1)) say(`${FOES[f.k].name}: ${FOES[f.k].text}${f.perch ? ' This one keeps to its ledge.' : ''}`, 5)
@@ -478,7 +492,7 @@ function title() {
   phase = 'title'; G = null; R = null; going = null; replay = null; anim = null; statue = null; scrub = null; bar(); hide(); if (!demo) demo = act0(); const b = save.get('best', 0)
   $('#best').textContent = b ? `Highest: ${ACTS[Math.floor((b - 1) / U.LAYERS)].name}, stop ${(b - 1) % U.LAYERS + 1} · midnight reached ${save.get('wins', 0)}×${save.get('ends', []).length ? ` · ${save.get('ends', []).length} of 3 endings` : ''}` : ''
   const run = save.get('run', null); $('#resume').hidden = !run; if (run) $('#resume').textContent = `Continue · ${ACTS[run.act].name}`; $('#play').className = run ? 'btn ghost' : 'btn'
-  const kept = save.get('kept', []).length; $('#kept').hidden = !kept; $('#kept').textContent = `Kept minutes · ${kept}`
+  const kept = save.get('kept', []).length; $('#view').textContent = gfx.flat ? 'View: simple' : 'View: 3D'; $('#kept').hidden = !kept; $('#kept').textContent = `Kept minutes · ${kept}`
   $('#title').hidden = false
 }
 $('#play').onclick = () => { sfx.click(); save.get('taught', false) ? crew() : teach(0) }
@@ -492,6 +506,7 @@ $('#kept').onclick = () => { sfx.click(); gallery(0) }
 $('#to-title').onclick = title
 $('#mute').onclick = (e) => { e.currentTarget.textContent = sfx.toggle() ? '🔇' : '🔊' }
 $('#mute').textContent = sfx.muted ? '🔇' : '🔊'
-title(); let lastT = performance.now()
-const frame = (q) => { const dt = clamp((q - lastT) / 1000, 0, 0.1); lastT = q; if (!document.hidden) { update(Math.min(dt, 0.05)); render(dt) } requestAnimationFrame(frame) }; requestAnimationFrame(frame)
-window.__three = { T, U, get R() { return R }, set R(v) { R = v }, get G() { return G }, get phase() { return phase }, get busy() { return !!(anim || rewind) }, get geo() { return { S, ox, oy } }, choose, commit, doRewind, undo, pickNode, mapView, newRun, enter, failed, skipReplay, teach, gfx, save, uncarve, carve, get statue() { return statue }, get replay() { return replay }, setHold(x, y) { hold = x == null ? null : { x, y }; if (hold) aimAt(x, y) }, setScrub(k) { scrub = k == null ? null : { k } }, tilePx: (x, y) => gfx.project(x, y, ht(x, y)), get line() { return line }, tick(s) { for (let i = 0; i < s * 60; i++) update(1 / 60) } }
+title()
+$('#view').onclick = () => { const f = !gfx.flat; save.set('flat', f); if (f) useFlat(); else try { drops = 0; useSolid() } catch (e) { useFlat('No 3D on this phone.') } title() }
+every((raw) => { if (document.hidden) return; pace(raw); const dt = Math.min(raw, 0.1); try { update(dt) } finally { try { render(dt) } catch (e) { if (gfx.flat) throw e; useFlat(`3D failed (${e.message}), so here is the simple view.`) } } })
+window.__three = { T, U, get R() { return R }, set R(v) { R = v }, get G() { return G }, get phase() { return phase }, get busy() { return !!(anim || rewind) }, choose, commit, doRewind, undo, pickNode, mapView, newRun, enter, failed, skipReplay, teach, get gfx() { return gfx }, useFlat, save, uncarve, carve, get statue() { return statue }, get replay() { return replay }, setHold(x, y) { hold = x == null ? null : { x, y }; if (hold) aimAt(x, y) }, setScrub(k) { scrub = k == null ? null : { k } }, tilePx: (x, y) => gfx.project(x, y, ht(x, y)), get line() { return line }, tick(s) { for (let i = 0; i < s * 60; i++) update(1 / 60) } }

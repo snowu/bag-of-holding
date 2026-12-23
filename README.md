@@ -5,8 +5,8 @@ Five offline, installable games. Play: https://snowu.github.io/carry-on/
 | Game | What it is | Rules (no drawing) | Tests |
 |---|---|---|---|
 | Lunge | hex tactics; every step strikes, and your thread is a snare | `lunge/sim.js`, `lunge/story.js` | `lunge-bot`, `lunge-rooms`, `lunge-ui` |
-| Carom | 3D billiards roguelike; balls ray-traced in the shader | `carom/sim.js`, `table.js`, `run.js` | `carom-bot`, `carom-ui` |
-| Threefold | 3D tactics beside your own past selves | `threefold/sim.js` (rules and solver), `run.js` (the climb), `gfx.js` | `threefold-rooms`, `threefold-bot`, `threefold-look` |
+| Carom | 3D billiards roguelike; balls ray-traced in the shader | `carom/sim.js`, `table.js`, `run.js` | `carom-bot`, `carom-duel` (monster wits, bosses), `carom-ui` |
+| Threefold | 3D tactics beside your own past selves | `threefold/sim.js` (rules and solver), `run.js` (the climb), `gfx.js` | `threefold-rooms`, `threefold-bot`, `threefold-look`, `threefold-hurt` (lost 3D, broken frames) |
 | Breakwater | 3D tactics roguelike on a simulated island; the foresight is the turn | `breakwater/sim.js`, `cards.js`, `isle.js`, `run.js` | `breakwater-bot`, `breakwater-ui` |
 | Parry | rhythm roguelike: steal phrases from each duel and play them at the next | `parry/duel.js`, `parry/run.js` | `parry-bot`, `parry-ui` |
 | Red-Eye | time-loop story | `red-eye/story.js` | `redeye-bot`, `redeye-ui` |

@@ -9,22 +9,22 @@ const MU = 0.42, RR = 15, DRAG = 0.24
 export const ELEM = { fire: { name: 'Burning', c: '#ff7a2f' }, frost: { name: 'Frozen', c: '#9fe4ff' }, volt: { name: 'Charged', c: '#ffe45c' } }
 // act: roll = goes the way its arrow points, hunt = turns to face you first
 export const FOES = {
-  imp: { name: 'Imp', c: '#f0934b', r: 4.1, hp: 2, act: 'roll', v: 105, dmg: 1, cost: 1.4, tip: 'Rolls where its arrow points. Small, and never alone.' },
-  bully: { name: 'Bully', c: '#dd4a41', r: 5.5, hp: 4, act: 'roll', v: 130, dmg: 2, cost: 2.6, tip: 'Made up its mind already. Turn it and it charges its friends.' },
-  spit: { name: 'Spitter', c: '#74bb5c', r: 4.8, hp: 3, act: 'spit', dmg: 2, cost: 2.6, tip: 'Fires a marble at wherever you stop. Keep something in between.' },
-  fuse: { name: 'Fuse', c: '#3a3648', r: 5, hp: 4, act: 'fuse', dmg: 4, cost: 2.4, tip: 'Counts to zero, then takes everything near it along.' },
-  jelly: { name: 'Jelly', c: '#c465d6', r: 6.4, hp: 6, act: 'roll', v: 95, dmg: 1, cost: 3, tip: 'A hard hit splits it in two.' },
-  nurse: { name: 'Nurse', c: '#f1eef4', r: 4.8, hp: 3, act: 'heal', cost: 2.4, tip: 'Mends the most battered ball by 2 each turn.' },
-  shell: { name: 'Shell', c: '#4a83c6', r: 5.8, hp: 4, act: 'roll', v: 115, dmg: 2, cost: 3.2, shield: true, tip: 'Armoured in front, where its arrow points. Come from behind.' },
-  lode: { name: 'Lode', c: '#5b5fd2', r: 5.6, hp: 5, act: 'roll', v: 80, dmg: 2, cost: 3, pull: true, tip: 'Bends every path that passes near it.' },
+  imp: { name: 'Imp', c: '#f0934b', r: 4.1, hp: 2, act: 'roll', fan: 0.5, v: 105, dmg: 1, cost: 1.4, tip: 'Quick on its feet, and never alone.' },
+  bully: { name: 'Bully', c: '#dd4a41', r: 5.5, hp: 4, act: 'roll', fan: 0.22, rash: true, v: 130, dmg: 2, cost: 2.6, tip: 'Hits hard but barely turns, and never holds back. Step aside and let it charge a hole.' },
+  spit: { name: 'Spitter', c: '#74bb5c', r: 4.8, hp: 3, act: 'spit', dmg: 2, cost: 2.6, tip: 'Shoots at wherever you stop, off a cushion if it has to. Hide from both.' },
+  fuse: { name: 'Fuse', c: '#3a3648', r: 5, hp: 4, act: 'fuse', dmg: 4, cost: 2.4, tip: 'Creeps after you while it counts, then takes everything near it along.' },
+  jelly: { name: 'Jelly', c: '#c465d6', r: 6.4, hp: 6, act: 'roll', fan: 0.4, v: 95, dmg: 1, cost: 3, tip: 'A hard hit splits it in two.' },
+  nurse: { name: 'Nurse', c: '#f1eef4', r: 4.8, hp: 3, act: 'heal', cost: 2.4, tip: 'Mends the most battered ball by 2 each turn, then backs away from you.' },
+  shell: { name: 'Shell', c: '#4a83c6', r: 5.8, hp: 4, act: 'roll', fan: 0.35, v: 115, dmg: 2, cost: 3.2, shield: true, tip: 'Armoured in front, where its arrow points. Come from behind.' },
+  lode: { name: 'Lode', c: '#5b5fd2', r: 5.6, hp: 5, act: 'roll', fan: 0.35, v: 80, dmg: 2, cost: 3, pull: true, tip: 'Bends every path that passes near it.' },
   hopper: { name: 'Hopper', c: '#a7c944', r: 4.7, hp: 3, act: 'hop', dmg: 2, cost: 3, tip: 'Leaps over the others and lands where you stand now.' },
-  ember: { name: 'Ember', c: '#ff6a2a', r: 4.8, hp: 3, act: 'roll', v: 115, dmg: 2, cost: 2.8, el: 'fire', tip: 'Always alight. It burns whatever touches it, friends first.' },
-  rime: { name: 'Rime', c: '#bfeaff', r: 5.2, hp: 4, act: 'roll', v: 100, dmg: 1, cost: 2.8, el: 'frost', tip: 'Always frozen. Whatever touches it skips a turn. You shoot weaker.' },
-  coil: { name: 'Coil', c: '#e8c22e', r: 4.8, hp: 3, act: 'roll', v: 100, dmg: 2, cost: 3, el: 'volt', tip: 'Always charged. Touch it and lightning jumps to the three nearest.' },
-  wisp: { name: 'Wisp', c: '#93ecd8', r: 4.8, hp: 3, act: 'hunt', v: 120, dmg: 2, cost: 3.2, phase: true, tip: 'Turns to face you. Only solid every other turn.' },
-  eight: { name: 'The Eight', c: '#17141f', r: 8.4, hp: 20, act: 'hunt', v: 140, dmg: 3, boss: true, bank: true, tip: 'Only a ball that has touched a cushion can hurt it.' },
-  queen: { name: 'Queen Jelly', c: '#d34bab', r: 9.6, hp: 28, act: 'hunt', v: 115, dmg: 3, boss: true, tip: 'Sheds a jelly whenever she loses 7.' },
-  house: { name: 'The House', c: '#d6a32a', r: 9.4, hp: 36, act: 'house', v: 130, dmg: 3, boss: true, tip: 'Tilts the table, calls the staff, then comes for you.' },
+  ember: { name: 'Ember', c: '#ff6a2a', r: 4.8, hp: 3, act: 'roll', fan: 0.5, v: 115, dmg: 2, cost: 2.8, el: 'fire', tip: 'Always alight. It burns whatever touches it, friends first.' },
+  rime: { name: 'Rime', c: '#bfeaff', r: 5.2, hp: 4, act: 'roll', fan: 0.4, v: 100, dmg: 1, cost: 2.8, el: 'frost', tip: 'Always frozen. Whatever touches it skips a turn. You shoot weaker.' },
+  coil: { name: 'Coil', c: '#e8c22e', r: 4.8, hp: 3, act: 'roll', fan: 0.55, v: 100, dmg: 2, cost: 3, el: 'volt', tip: 'Always charged. Touch it and lightning jumps to the three nearest.' },
+  wisp: { name: 'Wisp', c: '#93ecd8', r: 4.8, hp: 3, act: 'hunt', v: 120, dmg: 2, cost: 3.2, phase: true, tip: 'Can go any way it likes. Only solid every other turn.' },
+  eight: { name: 'The Eight', c: '#17141f', r: 8.4, hp: 20, act: 'hunt', v: 135, dmg: 2, boss: true, bank: true, tip: 'Cushion first: +2 damage. Dodge its charge to wind it.' },
+  queen: { name: 'Queen Jelly', c: '#d34bab', r: 9.6, hp: 24, act: 'hunt', v: 108, dmg: 2, boss: true, tip: 'Sheds jellies as she shrinks. Dodge her charge to wind her.' },
+  house: { name: 'The House', c: '#d6a32a', r: 9.4, hp: 42, act: 'house', v: 130, dmg: 3, boss: true, tip: 'Tilts, calls the staff, then charges. Dodge that to wind it.' },
 }
 export const MATES = {
   powder: { name: 'Powder', c: '#8b2f3a', r: 4.6, icon: '🧨', text: 'Hit it hard and it blows up for 3 where it first lands a touch. Back next turn.' },
@@ -90,12 +90,12 @@ export const heightAt = (B, x, y) => at(B.T.h, x, y)
 let nid = 1
 export const wake = (B) => { B.T = ground(B.feats); B.me = B.balls.find((b) => b.me); nid = Math.max(nid, ...B.balls.map((b) => b.id + 1)) }
 export function ball(o) { const b = { id: nid++, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, e: 0, r: 5, m: 1, hp: 1, max: 1, solid: true, fire: 0, frost: 0, volt: 0, ...o }; return b }
-export function foe(B, type, x, y, lvl = 0) { const d = FOES[type], hp = d.hp + (d.boss ? lvl * 2 : lvl); const b = ball({ foe: type, r: d.r, m: d.boss ? 4 : (d.r / 5) ** 2, hp, max: hp, mark: hp, count: 3, x, y }); b.z = heightAt(B, x, y) + b.r; if (d.el) b[d.el] = 9; return b }
+export function foe(B, type, x, y, lvl = 0) { const d = FOES[type], hp = d.hp + (d.boss ? lvl * 2 : lvl); const b = ball({ foe: type, r: d.r, m: d.boss ? 2.6 : (d.r / 5) ** 2, hp, max: hp, mark: hp, count: 3, x, y }); b.z = heightAt(B, x, y) + b.r; if (d.el) b[d.el] = 9; return b }
 export function mate(B, type, x, y) { const d = MATES[type], b = ball({ mate: type, r: d.r, m: d.m || 1, x, y }); b.z = heightAt(B, x, y) + b.r; if (d.el) b[d.el] = 9; return b }
 export const foes = (B) => B.balls.filter((b) => b.foe), dist = (a, b) => hyp(a.x - b.x, a.y - b.y)
 const mine = (b) => b.me || b.ghost
 export const awake = (B) => B.balls.some((b) => b.vx || b.vy || b.vz || b.drop || b.air) || B.boom.length > 0
-export function clone(B) { const C = { ...B, balls: B.balls.map((b) => ({ ...b })), posts: B.posts.map((p) => ({ ...p })), spin: B.spin.map((p) => ({ ...p })), boom: B.boom.map((b) => ({ ...b })), ev: [], quiet: true }; C.me = C.balls.find((b) => b.me); return C }
+export function clone(B) { const C = { ...B, balls: B.balls.map((b) => ({ ...b })), posts: B.posts.map((p) => ({ ...p })), spin: B.spin.map((p) => ({ ...p })), boom: B.boom.map((b) => ({ ...b })), line: B.line && B.line.map((l) => ({ ...l })), ev: [], quiet: true }; C.me = C.balls.find((b) => b.me); return C }
 const say = (B, k, o, more) => { if (!B.quiet) B.ev.push({ k, x: o.x, y: o.y, z: o.z || 0, r: o.r, ...more }) }
 
 export function step(B) {
@@ -141,6 +141,7 @@ export function step(B) {
     for (const p of B.warps) if (!b.air && B.clock > (b.warpT || 0) && hyp(p.x - b.x, p.y - b.y) < p.r - 1) { const o = B.warps[p.to]; say(B, 'warp', b); b.x = o.x; b.y = o.y; b.z = heightAt(B, o.x, o.y) + b.r; b.warpT = B.clock + 0.5; const v = hyp(b.vx, b.vy); if (v < 45 && v > 0) { b.vx *= 45 / v; b.vy *= 45 / v } say(B, 'warp', b); break }
     if (!b.drop && !(b.foe && FOES[b.foe].boss)) { const p = hole(B, b); if (p && b.z - b.r < heightAt(B, b.x, b.y) + 0.6) { b.drop = p; b.vz = Math.min(b.vz, 0); say(B, 'pot', p, { foe: b.foe }) } }
   }
+  for (const b of B.balls) if (b.foe && FOES[b.foe].boss && b.gulp !== B.turn && !b.gone && !b.ghostly) { const p = !b.air && hole(B, b); if (p) { b.gulp = B.turn; const a = Math.atan2(H / 2 - p.y, W / 2 - p.x); b.vx = b.sx = Math.cos(a) * 70; b.vy = b.sy = Math.sin(a) * 70; say(B, 'gulp', b); hurt(B, b, 5, { hole: true }) } }
   const L = B.balls
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
     const a = L[i], b = L[j]; if (a.drop || b.drop || !a.solid || !b.solid || (mine(a) && mine(b)) || (a.shot && b.shot)) continue
@@ -197,7 +198,7 @@ function touch(B, a, b, v) {
       hurt(B, b, d, { from: a, me: true, bank: mine(a) ? B.rails > 0 : a.banked }) }
     else if (a.foe && b.foe && v > 18) { const d = 1 + (has(B, 'comet') ? 1 : 0); hurt(B, a, d, { bank: b.banked }); hurt(B, b, d, { bank: a.banked }) }
   } else if (B.phase === 'foes') {
-    if (a.me && (b.go || b.shot) && v > 15) { b.go = false; hurtMe(B, b.shot ? b.dmg : FOES[b.foe].dmg, b); if (b.shot) b.gone = true; else if (has(B, 'spike')) hurt(B, b, 2) }
+    if (a.me && (b.go || b.shot) && v > 15) { b.go = false; b.struck = true; hurtMe(B, b.shot ? b.dmg : FOES[b.foe].dmg, b); if (b.shot) b.gone = true; else if (has(B, 'spike')) hurt(B, b, 2) }
     else if (b.shot || a.shot) { const s = a.shot ? a : b, o = s === a ? b : a; s.gone = true; say(B, 'spark', s); if (o.foe && o.id !== s.by) hurt(B, o, 1) }
     else if (a.foe && b.foe && v > 24) { if (a.go) hurt(B, b, 1); if (b.go) hurt(B, a, 1) }
   }
@@ -224,13 +225,13 @@ export function guarded(e, x, y) { if (!FOES[e.foe].shield || e.frost || e.a == 
 export function hurt(B, e, d, o = {}) {
   if (e.gone || e.drop || !e.foe || !e.solid) return
   const F = FOES[e.foe]
-  if (F.bank && o.me && !o.bank) { say(B, 'deny', e, { s: 'bank it' }); return } if (F.bank && !o.me && o.bank === undefined && !o.el) d = Math.min(d, 1)
+  if (F.bank && o.me && o.bank) d += 2; if (e.winded && o.me) d++
   if (o.from && o.me && guarded(e, o.from.x, o.from.y)) { say(B, 'deny', e, { s: 'armour' }); return }
   if (e.frost && has(B, 'shatter')) d += 2
   e.hp -= d; B.combo++; B.dealt += d; say(B, 'hurt', e, { d, id: e.id, hp: e.hp, n: B.combo, el: o.el })
   if (e.hp <= 0) return die(B, e)
   if (e.foe === 'jelly' && d >= 2 && e.r > 4.2) { const hp = Math.max(1, Math.ceil(e.hp / 2)); e.hp = e.max = hp; e.r *= 0.79; e.m = (e.r / 5) ** 2; const c = { ...e, id: nid++, x: clamp(e.x + e.r * 1.6, e.r, W - e.r), vx: -e.vy + 25, vy: e.vx, fresh: true }; B.balls.push(c) }
-  if (e.foe === 'queen') while (e.mark - e.hp >= 7) { e.mark -= 7; const q = foe(B, 'jelly', clamp(e.x + 14, 8, 92), clamp(e.y + 8, 8, 142)); q.hp = q.max = 4; q.vx = 45; q.vy = 30; q.fresh = true; B.balls.push(q) }
+  if (e.foe === 'queen') while (e.mark - e.hp >= 8) { e.mark -= 8; const q = foe(B, 'jelly', clamp(e.x + 14, 8, 92), clamp(e.y + 8, 8, 142)); q.hp = q.max = 4; q.vx = 45; q.vy = 30; q.fresh = true; B.balls.push(q) }
 }
 function die(B, e, potted) {
   e.gone = true; B.kills++; say(B, 'die', e, { foe: e.foe, potted })
@@ -266,7 +267,7 @@ export function startTurn(B) {
   }
   B.balls = B.balls.filter((b) => !b.gone)
   for (const b of B.balls) { const el = b.foe ? FOES[b.foe].el : b.mate ? MATES[b.mate].el : null; if (el) b[el] = 9; if (b.mate) for (const k of ['fire', 'frost', 'volt']) if (k !== el) b[k] = 0 }
-  for (const e of foes(B)) { e.fresh = false; const F = FOES[e.foe]; if (F.phase) e.solid = B.turn % 2 === 1; e.a = Math.atan2(me.y - e.y, me.x - e.x); e.at = [me.x, me.y] }
+  B.line = []; for (const e of foes(B)) { if (FOES[e.foe].boss) { const w = e.gone2 && !e.struck; if (w) say(B, 'winded', e); e.winded = !!w } e.gone2 = e.struck = false; e.fresh = false; const F = FOES[e.foe]; if (F.phase) e.solid = B.turn % 2 === 1; e.a = Math.atan2(me.y - e.y, me.x - e.x); e.at = [me.x, me.y] }
   if (B.kind !== 'trick' && !foes(B).length && !B.over) B.over = 'won'
   const h = foes(B).find((e) => e.foe === 'house'); if (h) { h.mode = B.turn % 3; if (h.mode === 1) { const a = rng(B) * TAU; B.tilt = [Math.cos(a) * 0.1, Math.sin(a) * 0.1]; say(B, 'tilt', h) } }
 }
@@ -287,21 +288,54 @@ export function useSkill(B, x, y) {
 }
 export function foesGo(B) {
   B.phase = 'foes'; B.t = 0; B.balls = B.balls.filter((b) => !b.ghost); const me = B.me; me.fire = me.frost = me.volt = 0
-  for (const e of foes(B)) { const F = FOES[e.foe]; if (e.fresh) continue; if (e.frost && F.el !== 'frost') { e.frost = 0; say(B, 'deny', e, { s: 'frozen' }); continue }
-    let act = F.act; if (act === 'house') { if (e.mode === 1) continue; if (e.mode === 2) { for (let i = 0; i < 2; i++) { const t = ['imp', 'bully', 'ember', 'coil'][(rng(B) * 4) | 0], [x, y] = free(B, 5.5, 14, 90), f = foe(B, t, x, y); f.fresh = true; B.balls.push(f); say(B, 'born', f) } continue } act = 'hunt' }
-    if (act === 'hunt') { if (!e.solid) continue; e.a = Math.atan2(me.y - e.y, me.x - e.x); act = 'roll' }
-    if (act === 'roll') { const v = F.v; e.vx = e.sx = Math.cos(e.a) * v; e.vy = e.sy = Math.sin(e.a) * v; e.go = true }
-    else if (act === 'spit') { const a = Math.atan2(me.y - e.y, me.x - e.x), v = 165, s = ball({ shot: true, by: e.id, dmg: F.dmg, r: 1.9, m: 0.12, x: e.x + Math.cos(a) * (e.r + 2.3), y: e.y + Math.sin(a) * (e.r + 2.3), vx: Math.cos(a) * v, vy: Math.sin(a) * v, sx: Math.cos(a) * v, sy: Math.sin(a) * v }); s.z = heightAt(B, s.x, s.y) + s.r; B.balls.push(s); say(B, 'spit', e) }
+  // One after another, nearest first, so each can see what the last one did.
+  B.line = foes(B).filter((e) => !e.fresh).sort((a, b) => dist(a, me) - dist(b, me)).map((e, i) => ({ id: e.id, t: 0.02 + i * 0.24 }))
+}
+// How wide a monster can still turn after you stop. PI is anywhere.
+export const fanOf = (B, e) => (FOES[e.foe].act === 'hunt' || FOES[e.foe].act === 'house' ? Math.PI : (FOES[e.foe].fan || 0) * [0.8, 1, 1.15][B.act] + ((B.lvl || 0) > 1 ? 0.1 : 0))
+// Rolls one monster over a copy of the table and says how that went for it.
+function rehearse(B, e, a, v) {
+  const C = clone(B), b = C.balls.find((q) => q.id === e.id), me = C.me; C.line = []; C.boom = []; C.t = 0; C.turn = B.turn; const hp = C.hp + C.shield; let near = 99, pals = C.balls.reduce((n, q) => n + (q.foe && q !== b ? q.hp : 0), 0), n = 0
+  b.vx = b.sx = Math.cos(a) * v; b.vy = b.sy = Math.sin(a) * v; b.go = true
+  while (n++ < 330 && awake(C)) { step(C); const d = dist(b, me) - b.r - me.r; if (d < near) near = d; if (b.drop || b.gone || b.gulp === B.turn || C.hp + C.shield < hp) break }
+  const hurtBy = hp - C.hp - C.shield, left = C.balls.reduce((q, o) => q + (o.foe && o !== b && !o.drop ? o.hp : 0), 0), sunkMe = me.drop || C.fell > B.fell
+  return (hurtBy > 0 || sunkMe ? 30 - n * 0.02 : -near * 0.14) - (b.drop || b.gone || (b.gulp === B.turn && e.gulp !== B.turn) ? 22 : 0) - Math.max(0, pals - left) * 3
+}
+// Straight at you, off each cushion, or something in between: tries them and keeps the best.
+export function think(B, e) {
+  const me = B.me, F = FOES[e.foe], f = fanOf(B, e), turn = (a) => { let d = (a - e.a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d }, r = e.r, list = []
+  const aim = [[me.x, me.y], [2 * r - me.x, me.y], [2 * (W - r) - me.x, me.y], [me.x, 2 * r - me.y], [me.x, 2 * (H - r) - me.y]].map(([x, y]) => turn(Math.atan2(y - e.y, x - e.x)))
+  if (Math.abs(aim[0]) <= f) list.push(aim[0]); else list.push(Math.sign(aim[0]) * f)
+  for (const d of aim.slice(1)) if (Math.abs(d) <= f) list.push(d)
+  if (list.length < 4) list.push(list[0] * 0.5, -list[0] * 0.5 || f * 0.6, list[0] + (list[0] > 0 ? -0.12 : 0.12))
+  let best = { a: e.a + list[0], v: F.v }, bs = -1e9
+  for (const d of list.slice(0, 5)) { const s = rehearse(B, e, e.a + d, F.v); if (s > bs) { bs = s; best = { a: e.a + d, v: F.v } } if (s > 27) break }
+  if (bs < 0 && !F.rash) { const s = rehearse(B, e, e.a + list[0], F.v * 0.5); if (s > bs) { bs = s; best = { a: e.a + list[0], v: F.v * 0.5 } } if (bs < -14) return null }
+  return best
+}
+const clear = (B, x, y, x2, y2, by) => { const dx = x2 - x, dy = y2 - y, l = hyp(dx, dy) || 1; for (const b of B.balls.concat(B.posts)) { if (b === B.me || b.id === by && by != null || b.gone || b.drop || b.shot || b.solid === false) continue; const t = clamp(((b.x - x) * dx + (b.y - y) * dy) / (l * l), 0, 1); if (hyp(b.x - x - dx * t, b.y - y - dy * t) < b.r + 2.2) return false } return true }
+// Where a spitter points: at you, else off a cushion, else null.
+function sight(B, e) { const m = B.me, q = 1.9; if (clear(B, e.x, e.y, m.x, m.y, e.id)) return Math.atan2(m.y - e.y, m.x - e.x)
+  for (const [ax, w] of [['x', q], ['x', W - q], ['y', q], ['y', H - q]]) { const X = ax === 'x' ? 2 * w - m.x : m.x, Y = ax === 'y' ? 2 * w - m.y : m.y, t = ax === 'x' ? (w - e.x) / (X - e.x) : (w - e.y) / (Y - e.y); if (!(t > 0 && t < 1)) continue; const hx = e.x + (X - e.x) * t, hy = e.y + (Y - e.y) * t; if (B.pockets.some((p) => hyp(p.x - hx, p.y - hy) < p.r + 2)) continue; if (clear(B, e.x, e.y, hx, hy, e.id) && clear(B, hx, hy, m.x, m.y, e.id)) return Math.atan2(Y - e.y, X - e.x) } return null }
+const roll = (e, a, v) => { e.vx = e.sx = Math.cos(a) * v; e.vy = e.sy = Math.sin(a) * v }
+function wander(B, e, v, want) { let best = null, bs = -1e9; for (let i = 0; i < 8; i++) { const a = i * TAU / 8, d = v * 0.42, x = clamp(e.x + Math.cos(a) * d, e.r, W - e.r), y = clamp(e.y + Math.sin(a) * d, e.r, H - e.r); if (B.pockets.some((p) => { const t = clamp(((p.x - e.x) * (x - e.x) + (p.y - e.y) * (y - e.y)) / (hyp(x - e.x, y - e.y) ** 2 || 1), 0, 1.3); return hyp(p.x - e.x - (x - e.x) * t, p.y - e.y - (y - e.y) * t) < p.r + 3 }) || !clear(B, e.x, e.y, x, y, e.id)) continue; const s = want(x, y); if (s > bs) { bs = s; best = a } } if (best != null) roll(e, best, v) }
+function takeTurn(B, e) {
+  const me = B.me; { const F = FOES[e.foe]; if (e.frost && F.el !== 'frost') { e.frost = 0; say(B, 'deny', e, { s: 'frozen' }); return }
+    let act = F.act; if (act === 'house') { if (e.mode === 1) return; if (e.mode === 2) { for (let i = 0, n = foes(B).length < 3 ? 2 : foes(B).length < 5 ? 1 : 0; i < n; i++) { const t = ['imp', 'bully', 'ember', 'coil'][(rng(B) * 4) | 0], [x, y] = free(B, 5.5, 14, 90), f = foe(B, t, x, y); f.fresh = true; B.balls.push(f); say(B, 'born', f) } return } act = 'hunt' }
+    if (act === 'hunt') { if (!e.solid) return; act = 'roll' }
+    if (act === 'roll') { const p = think(B, e); if (!p) { say(B, 'deny', e, { s: 'waits' }); return } e.a = p.a; roll(e, p.a, p.v); e.go = e.gone2 = true; say(B, 'go', e) }
+    else if (act === 'spit') { const a = sight(B, e), v = 165; if (a == null) { say(B, 'deny', e, { s: 'no shot' }); wander(B, e, 62, (x, y) => (clear(B, x, y, me.x, me.y, e.id) ? 50 : 0) + hyp(x - me.x, y - me.y) * 0.1); return } const s = ball({ shot: true, by: e.id, dmg: F.dmg, r: 1.9, m: 0.12, x: e.x + Math.cos(a) * (e.r + 2.3), y: e.y + Math.sin(a) * (e.r + 2.3), vx: Math.cos(a) * v, vy: Math.sin(a) * v, sx: Math.cos(a) * v, sy: Math.sin(a) * v }); s.z = heightAt(B, s.x, s.y) + s.r; B.balls.push(s); say(B, 'spit', e) }
     else if (act === 'hop') { const [tx, ty] = e.at, d = hyp(tx - e.x, ty - e.y), T = 0.75; e.vx = (tx - e.x) / T; e.vy = (ty - e.y) / T; if (d > 90) { e.vx *= 90 / d; e.vy *= 90 / d } e.sx = e.vx * 0.3; e.sy = e.vy * 0.3; e.vz = G * T / 2; e.air = true; e.z += 0.3; e.slam = F.dmg }
-    else if (act === 'heal') { const w = foes(B).filter((o) => o !== e && o.hp < o.max).sort((a, b) => (a.hp - a.max) - (b.hp - b.max))[0]; if (w) { w.hp = Math.min(w.max, w.hp + 2); say(B, 'heal', e, { x2: w.x, y2: w.y, z2: w.z }) } }
-    else if (act === 'fuse') { e.count--; if (e.count <= 0) { e.gone = true; B.boom.push({ t: 0.35, x: e.x, y: e.y, R: 26, d: F.dmg, push: 160 }); say(B, 'die', e, { foe: 'fuse' }) } else say(B, 'tick', e, { n: e.count }) } }
+    else if (act === 'heal') { wander(B, e, 60, (x, y) => hyp(x - me.x, y - me.y)); const w = foes(B).filter((o) => o !== e && o.hp < o.max).sort((a, b) => (a.hp - a.max) - (b.hp - b.max))[0]; if (w) { w.hp = Math.min(w.max, w.hp + 2); say(B, 'heal', e, { x2: w.x, y2: w.y, z2: w.z }) } }
+    else if (act === 'fuse') { e.count--; if (e.count <= 0) { e.gone = true; B.boom.push({ t: 0.35, x: e.x, y: e.y, R: 26, d: F.dmg, push: 160 }); say(B, 'die', e, { foe: 'fuse' }) } else { say(B, 'tick', e, { n: e.count }); wander(B, e, 58, (x, y) => -hyp(x - me.x, y - me.y)) } } }
   B.balls = B.balls.filter((b) => !b.gone)
 }
 // Moves the fight on by one step. Returns true when it is your turn again or it is over.
 export function advance(B) {
   if (B.phase !== 'roll' && B.phase !== 'foes') return true
+  while (B.phase === 'foes' && B.line?.length && B.line[0].t <= B.t) { const l = B.line.shift(), e = B.balls.find((b) => b.id === l.id); if (e && !e.drop && !e.gone && !B.over) takeTurn(B, e) }
   step(B)
-  if (awake(B) && B.t < 11) return false
+  if ((awake(B) || (B.phase === 'foes' && B.line?.length && !B.over)) && B.t < 11) return false
   if (B.phase === 'roll') {
     for (const b of B.balls) if (b.mate === 'powder') b.live = false
     if (B.combo >= 6 && has(B, 'encore')) mend(B, 2); B.shots++; B.best = Math.max(B.best, B.combo)
