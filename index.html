@@ -50,7 +50,7 @@
 <script type="module">
   import { GAMES } from './games.js'
   import { offline, installButton } from './shared/core.js'
-  offline('./')
+  offline('./', { always: true })
   installButton(document.getElementById('install'))
   const list = document.getElementById('list')
   for (const g of GAMES) {

@@ -229,17 +229,18 @@ export const sfx = {
 // ---------- offline + install ----------
 // Every page registers the same root service worker, which precaches the
 // whole arcade: installing (or just opening) any game saves all of them.
-export function offline(root = '../') {
+export function offline(root = '../', { always = false } = {}) {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return
   // The worker serves cache-first, so a page opened right after a deploy is
   // the old one. When the new worker takes over shortly after opening, reload
   // once so the update shows now instead of on the next launch. Later than
   // that we leave a game in progress alone; the next open gets the update.
+  // The launcher passes always: it has nothing in progress to lose.
   const hadController = !!navigator.serviceWorker.controller
   const opened = performance.now()
   let reloaded = false
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController && !reloaded && performance.now() - opened < 15000) { reloaded = true; location.reload() }
+    if (hadController && !reloaded && (always || performance.now() - opened < 15000)) { reloaded = true; location.reload() }
   })
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(root + 'sw.js', { scope: root, updateViaCache: 'none' })
