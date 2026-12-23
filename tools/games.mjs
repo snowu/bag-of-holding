@@ -15,8 +15,8 @@ export const GAMES = [
   },
   {
     id: 'carom', name: 'Carom', bg: '#0b0807', color: '#ffd76a', orientation: 'portrait',
-    blurb: 'A billiards roguelike. You are the cue ball, the monsters are balls too, and the House always wins.',
-    tags: 'physics · aim and timing · resumable runs',
+    blurb: 'You are the cue ball. Real spin, tables with hills, and fire, ice and lightning that pass by touch. Turn the monsters on each other.',
+    tags: '3D · billiards roguelike · real physics',
     icon: `<rect width="100" height="100" fill="#14544c"/><circle cx="82" cy="18" r="17" fill="#050304"/><path d="M8 92 L34 66" stroke="#e4b878" stroke-width="7" stroke-linecap="round"/><circle cx="42" cy="58" r="17" fill="#f5efdf"/><circle cx="39" cy="54" r="3.5" fill="#17121c"/><circle cx="50" cy="51" r="3.5" fill="#17121c"/><circle cx="68" cy="34" r="13" fill="#e2574c"/><path d="M60 28 l6 3 M76 26 l-5 4" stroke="#4a1210" stroke-width="3" stroke-linecap="round"/><circle cx="65" cy="35" r="2.6" fill="#fff"/><circle cx="73" cy="34" r="2.6" fill="#fff"/>`,
   },
   {

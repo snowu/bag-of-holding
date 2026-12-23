@@ -2,7 +2,7 @@
   "id": "/carry-on/carom/",
   "name": "Carom",
   "short_name": "Carom",
-  "description": "A billiards roguelike. You are the cue ball, the monsters are balls too, and the House always wins.",
+  "description": "You are the cue ball. Real spin, tables with hills, and fire, ice and lightning that pass by touch. Turn the monsters on each other.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

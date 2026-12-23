@@ -24,8 +24,8 @@ export const GAMES = [
     "bg": "#0b0807",
     "color": "#ffd76a",
     "orientation": "portrait",
-    "blurb": "A billiards roguelike. You are the cue ball, the monsters are balls too, and the House always wins.",
-    "tags": "physics · aim and timing · resumable runs"
+    "blurb": "You are the cue ball. Real spin, tables with hills, and fire, ice and lightning that pass by touch. Turn the monsters on each other.",
+    "tags": "3D · billiards roguelike · real physics"
   },
   {
     "id": "threefold",

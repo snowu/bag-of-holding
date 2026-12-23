@@ -10,45 +10,66 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="../shared/ui.css">
 <style>
-:root { --bg: #0b0807; --accent: #c8413b; }
-.overlay { background: rgba(11, 8, 7, .84); }
-#title { background: linear-gradient(rgba(11,8,7,.35), rgba(11,8,7,.92) 45%); }
-.overlay h1, .overlay h2 { font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #ffe2a8; }
-.overlay h1 { font-size: clamp(56px, 19vw, 92px); letter-spacing: -.02em; }
-.choice i { float: right; font: 700 14px system-ui; color: #9fd0ff; }
-.choice u { text-decoration: none; color: #ffd76a; font-weight: 700; }
-.choice.sel { border-color: #ffd76a; background: rgba(255,215,106,.12); }
-.relics { font-size: 22px; letter-spacing: 6px; min-height: 28px; max-width: 340px; }
+:root { --bg: #0b0605; --accent: #c8413b; }
+#c, #o { width: 100%; height: 100%; }
+#o { pointer-events: none; }
+.overlay { background: rgba(11, 6, 5, .72); backdrop-filter: blur(5px); }
+#title { background: linear-gradient(transparent 22%, rgba(11,6,5,.9) 62%); backdrop-filter: none; justify-content: flex-end; gap: 11px; }
+.overlay h1, .overlay h2 { font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #ffe2a8; padding: 0 34px; }
+.overlay h1 { font-size: clamp(60px, 21vw, 104px); letter-spacing: -.03em; }
+.overlay p { color: #d9cdc4; } .overlay p b { color: #ffd76a; }
+.choice i { float: left; font-style: normal; font-size: 25px; line-height: 1.5; margin-right: 12px; }
+.choice em { float: right; font: 700 14px system-ui; color: #ffd76a; }
+.choice u { text-decoration: none; color: #ffb47a; font-weight: 700; }
+#heroes { display: flex; gap: 8px; }
+.face { appearance: none; background: none; border: 0; color: #cbbdb2; font: 600 12px system-ui; width: 66px; padding: 6px 0; border-radius: 14px; }
+.face i { display: block; width: 38px; height: 38px; margin: 0 auto 5px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff, var(--c) 34%, #0008 130%); }
+.face.sel { background: rgba(255,215,106,.16); color: #ffe2a8; } .face:disabled { opacity: .35; } .face:disabled i { filter: grayscale(1) brightness(.4); }
+#heroinfo { font-size: 14px; min-height: 42px; }
+#late { font: 600 13px system-ui; color: #ffb47a; background: none; border: 1px solid #ffb47a55; border-radius: 99px; padding: 7px 14px; }
+#late[hidden] { display: none; }
+.btn.small { min-width: 96px; padding: 12px 10px; font-size: 15px; }
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; } #hud[hidden], #toys[hidden], #spin[hidden] { display: none; }
+#top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 52px; right: 52px; text-align: center; font: 600 13px system-ui; color: #e8d9cb; }
+#hp { position: relative; height: 18px; border-radius: 9px; background: #0009; overflow: hidden; margin: 0 auto 5px; max-width: 220px; } #hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#ff7a80, #d8323f); border-radius: 9px; transition: width .25s; } #hp span { position: relative; font: 800 12px/18px system-ui; color: #fff; } #hp.low i { animation: beat .5s infinite alternate; } @keyframes beat { to { filter: brightness(1.5); } }
+#charms { font-size: 15px; letter-spacing: 1px; min-height: 20px; margin-top: 3px; }
+#tip { position: absolute; left: 92px; right: 92px; bottom: calc(20px + env(safe-area-inset-bottom)); min-height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; font: 500 14px/1.35 system-ui; color: #e9dccf; text-shadow: 0 1px 4px #000; } #tip b { color: #ffd76a; }
+#spin { position: absolute; left: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 66px; height: 66px; border-radius: 50%; pointer-events: auto; touch-action: none; background: radial-gradient(circle at 36% 28%, #fff, #efe4d0 45%, #a89880); box-shadow: 0 4px 14px #000a; }
+#spin::before { content: ""; position: absolute; inset: 9px; border: 1px dashed #b9a98f; border-radius: 50%; } #spin i { position: absolute; left: 26px; top: 26px; width: 14px; height: 14px; border-radius: 50%; background: #c22a2a; box-shadow: 0 0 0 3px #c22a2a33; }
+#quit { position: absolute; right: 14px; bottom: calc(22px + env(safe-area-inset-bottom)); width: 50px; height: 50px; border-radius: 50%; border: 0; background: #0007; color: #fff; font-size: 20px; pointer-events: auto; }
+#toys { position: absolute; left: 0; right: 0; bottom: calc(92px + env(safe-area-inset-bottom)); display: flex; gap: 8px; overflow-x: auto; padding: 0 12px; pointer-events: auto; touch-action: pan-x; scrollbar-width: none; } #toys button { flex: none; border: 1px solid #ffffff30; background: #120a0acc; color: #ffe2a8; border-radius: 10px; font: 600 13px system-ui; padding: 9px 12px; }
+#hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 30px #e0202e; z-index: 4; }
+.relics { max-width: 340px; } .relics button { background: none; border: 0; font-size: 22px; padding: 3px 5px; } #map-tell { min-height: 20px; font-size: 13px; }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c"></canvas><canvas id="o"></canvas><div id="hurt"></div>
 <a class="home" href="../" aria-label="All games">⌂</a>
 <button class="mute" id="mute" aria-label="Sound">🔊</button>
+<div id="hud" hidden><div id="top"><div id="hp"><i></i><span></span></div><div id="where"></div><div id="charms"></div></div><div id="toys"></div><div id="spin" aria-label="Spin"><i></i></div><div id="tip"></div><button id="quit" aria-label="Pause and leave">❚❚</button></div>
 
 <div class="overlay" id="title">
   <h1>Carom</h1>
-  <p>You are the cue ball. The monsters are balls too. Beat three tables and take on the House.</p>
+  <p>You are the cue ball. The monsters are balls too, and the table has hills.</p>
   <p class="sub" id="best"></p>
-  <div class="choices" id="heroes"></div>
-  <button class="btn" id="resume" hidden>Continue run</button>
+  <div id="heroes"></div><p id="heroinfo"></p><button id="late" hidden></button>
+  <button class="btn" id="resume" hidden>Back to the table</button>
   <button class="btn" id="play">Rack them up</button>
-  <div class="row"><button class="btn ghost" id="daily" style="min-width:140px">Daily table</button><button class="btn ghost" id="how" style="min-width:140px">How to play</button></div>
+  <div class="row"><button class="btn ghost small" id="toy">Toy table</button><button class="btn ghost small" id="daily">Daily</button><button class="btn ghost small" id="how">Rules</button></div>
   <button class="btn ghost" id="install" hidden>Install app</button>
 </div>
-<div class="overlay tall" id="map" hidden><h2 id="map-title"></h2><p class="sub" id="map-sub"></p><div class="relics" id="map-relics"></div><div id="map-host"></div></div>
-<div class="overlay" id="reward" hidden><h2 id="reward-title"></h2><div class="choices" id="reward-list"></div></div>
-<div class="overlay" id="shop" hidden><h2>Chalk shop</h2><p id="shop-chalk"></p><div class="choices" id="shop-list"></div><button class="btn ghost" id="shop-leave">Leave</button></div>
-<div class="overlay" id="rest" hidden><h2>The bar</h2><p>Quiet tonight. The regulars nod at you.</p><div class="choices" id="rest-list"></div></div>
-<div class="overlay" id="over" hidden><h2 id="over-title"></h2><p id="over-text"></p><button class="btn" id="again">Rack again</button><button class="btn ghost" id="to-title">Title</button></div>
-<div class="overlay" id="help" hidden>
+<div class="overlay tall" id="map" hidden><h2 id="map-title"></h2><p id="map-sub"></p><div class="relics" id="map-relics"></div><p id="map-tell"></p><div id="map-host"></div></div>
+<div class="overlay" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div class="choices" id="pick-list"></div></div>
+<div class="overlay tall" id="help" hidden>
   <h2>House rules</h2>
   <div class="choices">
-    <div class="choice"><b>Pull back, let go</b>Drag anywhere, like a slingshot. The line shows your first bounce and what you will hit.</div>
-    <div class="choice"><b>Bank for damage</b>Every cushion you touch adds heat: +1 to all your hits this shot.</div>
-    <div class="choice"><b>One tap mid-roll</b>Each ball has a skill. Ivory snaps toward your finger. You get one per shot, so time it.</div>
-    <div class="choice"><b>Pockets eat anyone</b>Knock a monster in and it is gone, whatever its health. Fall in yourself and lose 2.</div>
-    <div class="choice"><b>Then it is their turn</b>They roll at you, spit, swell and explode — and hurt each other doing it. Where you stop matters as much as what you hit.</div>
+    <div class="choice"><b>Pull back, let go</b>Drag anywhere, like a slingshot. The line is exact up to your first hit. After that it is on you.</div>
+    <div class="choice"><b>Spin</b>Move the red dot on the small ball. Low comes back after a hit, high follows through, sides bend your path and change how you leave a cushion.</div>
+    <div class="choice"><b>Cushions pay</b>Each one you touch adds 1 to every hit this shot, up to 3.</div>
+    <div class="choice"><b>Hold to stop time</b>Once a shot, while you roll. Aim with your finger, let go to use your skill.</div>
+    <div class="choice"><b>Arrows are promises</b>Monsters with an arrow will roll that way next, from wherever you leave them. Aim them at each other, or at a hole.</div>
+    <div class="choice"><b>Fire, ice, lightning</b>They pass from ball to ball by touch. Fire hurts each turn, ice skips a turn, lightning jumps to three. Fire on ice bursts into steam; lightning on fire explodes.</div>
+    <div class="choice"><b>Holes swallow anyone</b>Whatever their health. If you fall in, you lose 2 and come back.</div>
   </div>
   <button class="btn" id="help-close">Got it</button>
 </div>
