@@ -9,8 +9,8 @@ export const GAMES = [
   },
   {
     id: 'lunge', name: 'Lunge', bg: '#0b1016', color: '#ff6b5e', orientation: 'portrait',
-    blurb: 'You are a needle inside a sleeping giant. Every step strikes, and your trailing thread is a snare.',
-    tags: 'hex tactics · hold to see the future',
+    blurb: 'A needle inside a sleeping giant. Every step strikes, high ground hits harder, and your thread is a snare.',
+    tags: '3D hex tactics · living rooms · hold to see the future',
     icon: `<rect width="100" height="100" fill="#0b1016"/><polygon points="50,12 83,31 83,69 50,88 17,69 17,31" fill="#16222c" stroke="#ff6b5e" stroke-width="5"/><path d="M28 68 L70 30 L64 44 M70 30 L56 33" fill="none" stroke="#fff3dc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="33" cy="63" r="9" fill="#ff6b5e"/>`,
   },
   {

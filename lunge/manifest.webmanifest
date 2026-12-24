@@ -2,7 +2,7 @@
   "id": "/carry-on/lunge/",
   "name": "Lunge",
   "short_name": "Lunge",
-  "description": "You are a needle inside a sleeping giant. Every step strikes, and your trailing thread is a snare.",
+  "description": "A needle inside a sleeping giant. Every step strikes, high ground hits harder, and your thread is a snare.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

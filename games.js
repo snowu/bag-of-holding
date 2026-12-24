@@ -15,8 +15,8 @@ export const GAMES = [
     "bg": "#0b1016",
     "color": "#ff6b5e",
     "orientation": "portrait",
-    "blurb": "You are a needle inside a sleeping giant. Every step strikes, and your trailing thread is a snare.",
-    "tags": "hex tactics · hold to see the future"
+    "blurb": "A needle inside a sleeping giant. Every step strikes, high ground hits harder, and your thread is a snare.",
+    "tags": "3D hex tactics · living rooms · hold to see the future"
   },
   {
     "id": "carom",
