@@ -10,15 +10,6 @@ export const GAMES = [
     "tags": "3D · tactics roguelike · see the future"
   },
   {
-    "id": "lunge",
-    "name": "Lunge",
-    "bg": "#0b1016",
-    "color": "#ff6b5e",
-    "orientation": "portrait",
-    "blurb": "A needle inside a sleeping giant. Every step strikes, high ground hits harder, and your thread is a snare.",
-    "tags": "3D hex tactics · living rooms · hold to see the future"
-  },
-  {
     "id": "carom",
     "name": "Carom",
     "bg": "#0b0807",
@@ -44,14 +35,5 @@ export const GAMES = [
     "orientation": "portrait",
     "blurb": "Every duel is a song. Parry theirs, steal the best of it, and play it back at the next one. One night, three acts, three endings.",
     "tags": "rhythm roguelike · headphones welcome"
-  },
-  {
-    "id": "red-eye",
-    "name": "Red-Eye",
-    "bg": "#0c1424",
-    "color": "#ff9fb0",
-    "orientation": "portrait",
-    "blurb": "A story for one seat. The night flight never lands, and everyone aboard has forgotten why. You remember.",
-    "tags": "story · mystery · several endings"
   }
 ]

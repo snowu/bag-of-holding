@@ -43,9 +43,10 @@ self.addEventListener('fetch', (e) => {
     try {
       const res = await fetch(req)
       if (res.ok) c.put(url.href, res.clone())
+      else if (req.mode === 'navigate') return Response.redirect(self.registration.scope) // a game that has been retired
       return res
     } catch {
-      if (req.mode === 'navigate') return (await c.match('./')) || Response.error()
+      if (req.mode === 'navigate') return Response.redirect(self.registration.scope)
       return Response.error()
     }
   })())
