@@ -14,6 +14,8 @@ for (const g of GAMES) {
   console.log(ok ? 'ok  ' : 'FAIL', 'offline', g.id)
   if (!ok) bad++
 }
+await p.goto(h.base + 'lunge/'); await p.waitForTimeout(300)
+const home = p.url() === h.base && (await p.locator('a[href*="breakwater"]').count()) > 0; console.log(home ? 'ok   a retired game opens the launcher' : 'FAIL retired game: ' + p.url()); if (!home) bad++
 await p.goto(h.base + 'threefold/')
 await p.click('#play')
 await p.waitForFunction(() => window.__three.phase === 'choose')
