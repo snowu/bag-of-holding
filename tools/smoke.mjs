@@ -11,7 +11,7 @@ const { chromium } = require('playwright')
 const site = new URL('../_site', import.meta.url).pathname
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' }
 const server = createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]).replace(/^\/carry-on/, '')
+  let p = decodeURIComponent(req.url.split('?')[0]).replace(/^\/bag-of-holding/, '')
   let f = join(site, p)
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html')
   if (!existsSync(f)) { res.writeHead(404); return res.end() }
@@ -31,7 +31,7 @@ await Promise.all(GAMES.filter((g) => !only.length || only.includes(g.id)).map(a
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message + '\n' + e.stack))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
-  await page.goto(`http://localhost:${server.address().port}/carry-on/${g.id}/`)
+  await page.goto(`http://localhost:${server.address().port}/bag-of-holding/${g.id}/`)
   await page.waitForTimeout(400)
   const play = await page.$('#play')
   if (play) await play.click()

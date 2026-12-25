@@ -1,6 +1,8 @@
-# Quick games
+# Bag of Holding
 
-Four light games that install on a phone and work offline. The repo, the address and the storage keys keep their old name, `carry-on`, so installed copies and saves carry on working. Play: https://snowu.github.io/carry-on/
+Quick games, more of them than should fit. They install on a phone and work offline. Play: https://snowu.github.io/bag-of-holding/
+
+Until 2026-12-25 this was `carry-on`. The storage keys still start with `carry-on:` on purpose, so saves made at the old address are still there: don't rename them. Adding a game: a folder, an entry in `tools/games.mjs`, a scene in `tools/tiles.mjs`, then the three asset tools below.
 
 | Game | What it is | Rules (no drawing) | Tests |
 |---|---|---|---|
