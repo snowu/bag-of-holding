@@ -1,283 +1,203 @@
-// Parry's rules: a duel is a song in four-bar rounds.
-//   listen  the foe plays a phrase. If you know the tune, tap along (unison).
-//   parry   the same phrase arrives as blows; answer each on its beat and side
-//   plan    pick a move: your own rhythm, or a riff you stole from somebody
-//   cut     perform it. Moves cost breath, and clean parries are the only breath
-// A weak answer earns nothing, and the next phrase starts straight away.
-// Pure logic, driven by an external clock in seconds, so tests can run it dry.
-export const PERFECT = 0.055, GOOD = 0.115
+// Parry's rules. One endless lane, eight steps to the bar, two sides.
+//   blows   come at you on the beat: tap their side. Clean parries give breath.
+//   gaps    are yours: spend breath to leave a note there. It then plays itself,
+//           every bar, and every time it sounds it cuts them.
+//   guards  move to wherever your loop hurts most, and blows are aimed at it.
+//   weak    spots move every verse too: a note there hits twice as hard.
+//   solo    a full meter stops them for two bars while you play your own loop by hand.
+// Tapping at nothing lets the next blow on that side through, so mashing loses.
+// Pure logic on an external clock in seconds, so tests can run it dry.
+export const PERFECT = 0.06, GOOD = 0.12, N = 8, COST = 3, FULL = 24
 export function rng(seed) { let a = seed >>> 0; const f = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }; f.pick = (l) => l[Math.floor(f() * l.length)]; return f }
-
-// steps: grid slots per bar, div: slots per beat, bpm in beats
+const base = { steps: N, div: 2 }
 export const FOES = {
-  reed: { name: 'Reed', steps: 8, div: 2, bpm: 92, hp: 34, notes: [3, 5], color: '#8fd6a0', scale: [0, 2, 4, 7, 9], root: 57, voice: 'flute', line: 'Teaches everyone their first song.', trick: 'Listen for one bar, then parry it back.' },
-  drum: { name: 'Old Thunder', steps: 12, div: 3, bpm: 80, hp: 58, notes: [4, 8], color: '#ff8a5c', scale: [0, 3, 5, 7, 10], root: 45, voice: 'drum', line: 'Counts in threes. Always has.', trick: 'Triplets: three steps to every beat.' },
-  waltz: { name: 'Madame Trois', steps: 12, div: 2, bpm: 132, hp: 58, notes: [4, 8], color: '#ff9ed2', scale: [0, 2, 3, 7, 8], root: 57, voice: 'box', line: 'Will not duel anyone who cannot dance.', trick: 'Three beats to the measure, two measures to the bar.' },
-  mirror: { name: 'Looking-Glass', steps: 8, div: 2, bpm: 100, hp: 64, notes: [4, 7], swap: true, color: '#9fd8ff', scale: [0, 2, 4, 6, 9], root: 62, voice: 'glass', line: 'Left is right. Right is left.', trick: 'Every blow lands on the opposite side from the one you heard.' },
-  liar: { name: 'The Fibber', steps: 8, div: 2, bpm: 104, hp: 58, notes: [4, 7], hollow: 0.4, color: '#c6a3ff', scale: [0, 1, 4, 5, 7], root: 58, voice: 'reedy', line: 'Never means more than half of it.', trick: 'Hollow notes are feints. Let them go by.' },
-  bell: { name: 'Sister Bronze', steps: 8, div: 2, bpm: 88, hp: 64, notes: [3, 5], hold: 0.5, color: '#ffd76a', scale: [0, 2, 5, 7, 9], root: 50, voice: 'bell', line: 'Lets nothing go until it has finished ringing.', trick: 'Long notes: press, hold, and let go where the tail ends.' },
-  moth: { name: 'Moth', steps: 8, div: 2, bpm: 98, hp: 70, notes: [4, 7], fade: true, color: '#e9dcc0', scale: [0, 2, 3, 5, 7], root: 60, voice: 'flute', line: 'Eats the page while you are reading it.', trick: 'The marks vanish before the blows come. Remember the tune.' },
-  crab: { name: 'Admiral Crab', steps: 8, div: 2, bpm: 94, hp: 76, notes: [4, 7], back: true, color: '#ff7a6e', scale: [0, 2, 4, 5, 7], root: 53, voice: 'reedy', line: 'Goes home the way he came.', trick: 'The phrase comes back in reverse. Watch the hand turn round.' },
-  hiccup: { name: 'Hiccup', steps: 8, div: 2, bpm: 90, hp: 50, notes: [3, 5], off: true, color: '#b8e05a', scale: [0, 2, 4, 7, 9], root: 55, voice: 'reedy', line: 'Has never once arrived on time.', trick: 'Most of it falls between the beats.' },
-  cuckoo: { name: 'The Cuckoo', steps: 12, div: 3, bpm: 78, hp: 62, notes: [3, 9], grow: true, color: '#8fc7b0', scale: [0, 2, 4, 7, 9], root: 60, voice: 'box', line: 'Knows one tune, and adds to it.', trick: 'Always the same tune, one note longer. Good to tap along with.' },
-  duo: { name: 'The Brothers Duo', steps: 8, div: 2, bpm: 96, hp: 92, notes: [4, 6], boss: true, pairs: 0.5, color: '#ffb45c', scale: [0, 2, 3, 7, 9], root: 52, voice: 'drum', line: 'Share one shadow and no manners.', trick: 'One brother for each hand. Often both.' },
-  metro: { name: 'The Metronome', steps: 8, div: 2, bpm: 84, hp: 118, notes: [4, 7], boss: true, rush: 0.045, color: '#ff6f9c', scale: [0, 2, 3, 5, 7], root: 48, voice: 'glass', line: 'Has somewhere to be. Has always had somewhere to be.', trick: 'A little faster every round. End it quickly.' },
-  maestro: { name: 'The Conductor', steps: 14, div: 2, bpm: 128, hp: 130, notes: [6, 10], boss: true, color: '#fff1d0', scale: [0, 2, 3, 6, 7, 8, 11], root: 57, voice: 'strings', line: 'Wrote every song you have just survived.', trick: 'Seven beats to the bar. He borrows tricks. Then he borrows yours.' },
+  reed: { bpm: 92, hp: 550, n: [2, 4], color: '#8fd6a0', scale: [0, 2, 4, 7, 9], root: 57, voice: 'flute', name: 'Reed', line: 'Teaches everyone their first song.', trick: 'Plain and steady.' },
+  cuckoo: { bpm: 96, hp: 740, n: [2, 7], grow: true, color: '#8fc7b0', scale: [0, 2, 4, 7, 9], root: 60, voice: 'box', name: 'The Cuckoo', line: 'Knows one tune, and adds to it.', trick: 'Always the same phrase, one blow longer every verse.' },
+  drum: { bpm: 88, hp: 780, n: [3, 5], swing: 0.3, color: '#ff8a5c', scale: [0, 3, 5, 7, 10], root: 45, voice: 'drum', name: 'Old Thunder', line: 'Has never hurried in his life.', trick: 'Swings: every second step lands late. So do your notes.' },
+  hiccup: { bpm: 94, hp: 740, n: [3, 5], off: true, color: '#b8e05a', scale: [0, 2, 4, 7, 9], root: 55, voice: 'reedy', name: 'Hiccup', line: 'Has never once arrived on time.', trick: 'Strikes between the beats, and leaves the beats to you.' },
+  liar: { bpm: 100, hp: 820, n: [4, 6], hollow: 0.35, color: '#c6a3ff', scale: [0, 1, 4, 5, 7], root: 58, voice: 'reedy', name: 'The Fibber', line: 'Never means more than half of it.', trick: 'Hollow blows are feints. Let them go by.' },
+  bell: { bpm: 90, hp: 820, n: [3, 4], hold: 0.55, color: '#ffd76a', scale: [0, 2, 5, 7, 9], root: 50, voice: 'bell', name: 'Sister Bronze', line: 'Lets nothing go until it has finished ringing.', trick: 'Long blows: press, hold, and let go at the tail.' },
+  moth: { bpm: 100, hp: 850, n: [4, 5], eat: true, color: '#e9dcc0', scale: [0, 2, 3, 5, 7], root: 60, voice: 'flute', name: 'Moth', line: 'Eats the page while you are reading it.', trick: 'Eats your oldest note every verse, unless you got through it unhurt.' },
+  crab: { bpm: 98, hp: 920, n: [4, 5], shift: true, color: '#ff7a6e', scale: [0, 2, 4, 5, 7], root: 53, voice: 'reedy', name: 'Admiral Crab', line: 'Everything a little to the left, please.', trick: 'Drags your whole loop one step along, every verse.' },
+  mirror: { bpm: 104, hp: 960, n: [4, 6], copy: true, color: '#9fd8ff', scale: [0, 2, 4, 6, 9], root: 62, voice: 'glass', name: 'Looking-Glass', line: 'Left is right. Right is left.', trick: 'Throws your own loop back at you, one step late, on the other side.' },
+  duo: { bpm: 98, hp: 1410, n: [3, 5], boss: true, pairs: 2, wall: true, color: '#ffb45c', scale: [0, 2, 3, 7, 9], root: 52, voice: 'drum', name: 'The Brothers Duo', line: 'Share one shadow and no manners.', trick: 'They strike together, and take turns to wall off a whole side.' },
+  metro: { bpm: 92, hp: 1890, n: [4, 5], boss: true, rush: 0.05, color: '#ff6f9c', scale: [0, 2, 3, 5, 7], root: 48, voice: 'glass', name: 'The Metronome', line: 'Has somewhere to be. Has always had somewhere to be.', trick: 'Faster every verse. Your loop speeds up too.' },
+  maestro: { bpm: 108, hp: 2600, n: [4, 6], boss: true, color: '#fff1d0', scale: [0, 2, 3, 6, 7, 8, 11], root: 57, voice: 'strings', name: 'The Conductor', line: 'Wrote every song you have just survived.', trick: 'Borrows everyone’s tricks. Then he plays you the loops you wrote tonight.' },
 }
-// A stolen riff keeps the manners of whoever wrote it.
-export const MANNERS = {
-  reed: ['Refrain', 'Clean: 2 breath back.'], drum: ['Thunder', 'Smashes straight through guards.'], waltz: ['Whirl', 'Every third note deals 3 more.'],
-  mirror: ['Echo', 'Clean: it repeats by itself for 1 a note.'], liar: ['Half-truth', 'Guarded notes can be skipped.'], bell: ['Toll', 'Clean: the next wound does nothing.'],
-  moth: ['Dust', 'Clean: heal 1.'], crab: ['Sidestep', 'Costs 2 less breath.'], hiccup: ['Kick', 'Notes between beats deal 2 more.'], cuckoo: ['Round', 'Clean: 1 stronger for the rest of the duel.'],
-  duo: ['Double act', 'First and last notes deal 4 more.'], metro: ['Hurry', '1 stronger for every 2 rounds gone, up to 3.'], maestro: ['Baton', 'Clean bonus is doubled.'],
-}
-const NAMES = [['Small', 'Crooked', 'Salt', 'Paper', 'Borrowed', 'Midnight', 'Left-handed', 'Barefoot', 'Copper', 'Last', 'Unpaid', 'Velvet', 'Rainy', 'Honest'], ['Rain', 'Staircase', 'Waltz', 'Alibi', 'Lantern', 'Goodbye', 'Pigeon', 'Oyster', 'Apology', 'Window', 'Ferry', 'Knuckle', 'Errand', 'Sunday']]
-export const riffCost = (f, techs = []) => Math.max(1, f.notes.length - (f.from === 'crab' ? 2 : 0) - (techs.includes('thief') ? 1 : 0))
-// A riff bends to whatever metre it is played in: notes keep their place in the bar.
-export function fit(riff, N) { const seen = new Set(), out = []; for (const n of riff.notes) { const s = Math.round(n.p * N) % N; if (!seen.has(s)) { seen.add(s); out.push({ s, side: n.side, deg: n.deg }) } } return out.sort((a, b) => a.s - b.s) }
-export const TECHS = [
-  { id: 'steady', name: 'Steady Hand', text: 'The perfect window is wider.' },
-  { id: 'breath', name: 'Long Breath', text: 'Hold 11 breath, not 8, and start duels with 2.' },
-  { id: 'thorn', name: 'Thorns', text: 'Every third perfect parry in a row deals 2.' },
-  { id: 'wind', name: 'Second Wind', text: 'A flawless answer heals 1.' },
-  { id: 'down', name: 'Downbeat', text: 'Cuts on the first step of the bar deal 3 more.' },
-  { id: 'off', name: 'Offbeat', text: 'Cuts between the beats deal 1 more.' },
-  { id: 'encore', name: 'Grace Note', text: 'The first two blows you miss in each duel do nothing.' },
-  { id: 'lantern', name: 'Lantern', text: 'Foes guard two fewer steps.' },
-  { id: 'cresc', name: 'Crescendo', text: 'Each flawless answer adds 1 to every cut for the rest of the duel, up to 3.' },
-  { id: 'palm', name: 'Open Palm', text: 'Good parries earn as much as perfect ones.' },
-  { id: 'heart', name: 'Fermata', text: '3 more hearts, now and forever.' },
-  { id: 'voice', name: 'Second Voice', text: 'Tapping along with their phrase earns double.' },
-  { id: 'thief', name: 'Light Fingers', text: 'Riffs cost 1 less breath.' },
-  { id: 'bravura', name: 'Bravura', text: 'Clean riffs deal 4 more.' },
-  { id: 'medley', name: 'Medley', text: 'A riff you have not played yet this duel deals 1 more a note.' },
-  { id: 'quote', name: 'Quotation', text: 'Cutting on steps the foe just played deals 1 more.' },
+for (const id in FOES) Object.assign(FOES[id], base, { id })
+export const PEDALS = [
+  { id: 'chord', name: 'Chorus', text: 'Notes on both sides of one step deal 2 more each.' },
+  { id: 'off', name: 'Offbeat', text: 'Notes between the beats deal 2 more.' },
+  { id: 'down', name: 'Downbeat', text: 'Notes on the first step of the bar deal 4 more.' },
+  { id: 'long', name: 'Longer Tape', text: 'Your loop holds 10 notes, not 7.' },
+  { id: 'few', name: 'Minimalist', text: 'While your loop has 4 notes or fewer, they deal double.' },
+  { id: 'run', name: 'Arpeggio', text: 'Three steps in a row with notes on them: 2 more each.' },
+  { id: 'reply', name: 'Call and Response', text: 'A note one step after a blow you parried deals 3 more.' },
+  { id: 'fuzz', name: 'Distortion', text: 'Guards no longer stop your notes. They only halve them.' },
+  { id: 'delay', name: 'Delay', text: 'Each note sounds again one step later for 2, if that gap is empty.' },
+  { id: 'forge', name: 'Hammer-on', text: 'A perfect parry on top of your own note strengthens it twice.' },
+  { id: 'thorn', name: 'Thorns', text: 'Perfect parries deal 2.' },
+  { id: 'big', name: 'Big Finish', text: 'Notes played in a solo deal 4 times as much, not 3.' },
+  { id: 'crowd', name: 'Crowd Pleaser', text: 'The solo meter fills half again as fast.' },
+  { id: 'wind', name: 'Second Wind', text: 'A solo with nothing dropped heals 2 hearts.' },
+  { id: 'hook', name: 'Earworm', text: 'Carry 5 notes to the next duel, not 3.' },
+  { id: 'grace', name: 'Grace Note', text: 'The first two blows you miss in each duel do nothing.' },
+  { id: 'air', name: 'Circular Breath', text: 'Good parries give as much breath as perfect ones.' },
 ]
-// Ways to shape a riposte. Checked when your bar ends.
-export const FIGURES = [
-  { id: 'full', name: 'Full Measure', dmg: 4, text: 'five cuts in one bar', test: (c) => c.length >= 5 },
-  { id: 'weave', name: 'Weave', dmg: 2, text: 'change hands on every cut', test: (c) => c.length >= 3 && c.every((x, i) => !i || x.side !== c[i - 1].side) },
-  { id: 'last', name: 'Last Word', dmg: 3, text: 'cut on the final step', test: (c, d) => c.length >= 2 && c.at(-1).step === d.foe.steps - 1 },
-  { id: 'gallop', name: 'Gallop', dmg: 3, text: 'three steps in a row', test: (c) => c.some((x, i) => i > 1 && x.step === c[i - 1].step + 1 && x.step === c[i - 2].step + 2) },
-]
-
+export const cell = (k, side) => k * 2 + side
 export class Duel {
-  constructor(id, { techs = [], riffs = [], hp = 10, maxHp = 10, seed = 1, level = 0, speed = 1, borrow = null, tough = 1, guard = 0, narrow = 0, on = () => {} } = {}) {
-    const F = FOES[id]; Object.assign(this, { id, F, techs, riffs, hp, maxHp, level, borrow, on, moreGuard: guard })
-    const h = Math.round((F.hp + level * 9) * tough * (borrow ? 1.2 : 1)); this.foe = { hp: h, max: h, steps: F.steps, div: F.div }
-    this.r = rng(seed); this.seed = seed; this.bpm = F.bpm * speed; this.round = 0; this.nextStep = this.stepAt(1)
-    this.bars = []; this.over = null; this.stats = { perfect: 0, good: 0, miss: 0, stray: 0, off: [], flawless: 0, best: 0, duets: 0, unison: 0, clean: 0 }
-    this.streak = 0; this.grace = techs.includes('encore') ? 2 : 0; this.cresc = 0; this.shield = false; this.lastCuts = []; this.motif = null; this.stolen = []; this.played = {}; this.takes = []; this.echo = []
-    this.cap = techs.includes('breath') ? 11 : 8; this.breath = techs.includes('breath') ? 2 : 0; this.sel = -1; this.uniEarn = 0
-    this.pw = PERFECT + (techs.includes('steady') ? 0.02 : 0) - narrow
-    const len = this.nextStep * F.steps; this.push({ kind: 'count', t: 0, len, step: this.nextStep }); this.prepare(len)
+  constructor(id, { pedals = [], hp = 10, maxHp = 10, seed = 1, level = 0, speed = 1, tough = 1, guard = 0, narrow = 0, wide = 1, hook = [], past = [], lesson = false, on = () => {} } = {}) {
+    const F = FOES[id]; Object.assign(this, { id, F, pedals, hp, maxHp, level, on, lesson, past, moreGuard: guard })
+    const h = Math.round(F.hp * (1 + level * 0.12) * tough); this.foe = { hp: h, max: h }
+    this.patience = lesson ? 99 : F.boss ? 10 : 6 // verses before they stop being polite
+    this.r = rng(seed); this.bpm = F.bpm * speed; this.pw = PERFECT * wide - narrow; this.gw = GOOD * wide; this.gone = new Map(); this.cap = this.has('long') ? 10 : 7
+    this.notes = new Map(); this.age = 0; for (const n of hook) this.notes.set(n.c, { ...n, lv: Math.min(n.lv, 1), born: this.age++, hook: true })
+    this.breath = 3; this.meter = 0; this.grace = this.has('grace') ? 2 : 0; this.streak = 0; this.over = null; this.stage = lesson ? 0 : 9; this.did = 0
+    this.stats = { perfect: 0, good: 0, miss: 0, stray: 0, off: [], best: 0, placed: 0, along: 0, solos: 0, loop: 0 }
+    this.bars = [{ i: -1, t: 0, step: this.stepAt(0), blows: [], guard: new Set(), done: new Set(), along: new Set(), count: true }]; this.phrase = []; this.guard = new Set(); this.hurtVerse = 0; this.wantSolo = 0; this.t = 0
+    this.write(); this.write()
   }
-  stepAt(round) { return 60 / this.bpm / this.F.div * (this.F.rush ? Math.max(0.68, 1 - this.F.rush * (round - 1)) : 1) }
-  get step() { return this.now.step }
-  push(b) { b.t1 = b.t + b.len; this.bars.push(b); this.on('bar', b); return b }
-  add(kind, t, step, o) { return this.push({ kind, t, step, len: step * this.F.steps, ...o }) }
-  trick() { // which habits apply this round
-    const F = this.F, own = { swap: F.swap, hollow: F.hollow, fade: F.fade, back: F.back }, low = this.foe.hp < this.foe.max * 0.5
-    if (this.id === 'duo') return low && this.round % 2 ? { swap: true } : {}
-    if (this.id === 'maestro') return this.foe.hp > this.foe.max * 0.85 || this.quoting ? {} : [{ swap: true }, { hollow: 0.35 }, { fade: true }, { back: true }][Math.floor(this.round / 2) % 4]
-    if (this.borrow) own[this.borrow] = this.borrow === 'hollow' ? 0.3 : true
-    return own
-  }
-  // Rounds come in threes: a new tune, the same tune again, then one note moved.
-  phrase() {
-    const F = this.F, r = this.r, k = F.grow ? (this.round > 1 ? 1 : 0) : (this.round - 1) % 3; this.quoting = null
-    if (this.id === 'maestro' && this.riffs.length && this.foe.hp < this.foe.max * 0.7 && this.round % 2 === 0) {
-      const q = this.riffs[(this.round >> 1) % this.riffs.length]; this.quoting = q; this.mood = 'yours'; return fit(q, F.steps).map((n) => ({ ...n, kind: 'hit' }))
+  has(id) { return this.pedals.includes(id) }
+  stepAt(v) { return 30 / this.bpm * (this.F.rush ? Math.max(0.7, 1 - this.F.rush * v) : 1) }
+  time(b, k) { return b.t + (k + (k % 2 ? this.F.swing || 0 : 0)) * b.step }
+  end(b) { return b.t + b.step * N }
+  get bar() { return this.bars.find((b) => this.t < this.end(b)) || this.bars.at(-1) }
+  // ---- the foe writes two bars ahead ----
+  trick(v) { if (this.id !== 'maestro') return this.F; return { ...this.F, ...[{}, { hollow: 0.3 }, { hold: 0.4 }, { pairs: 1 }, { off: true }][v % 5], echo: v > 1 && v % 2 === 0 && this.past.length > 0 } }
+  compose(v) {
+    const T = this.trick(v), r = this.r, early = this.lesson && this.stage < 3, want = early ? 2 : Math.min(T.n[1] + (this.level > 5 ? 1 : 0), T.n[0] + Math.floor(v * (T.grow ? 1 : 0.5)) + (this.level > 3 ? 1 : 0)) + (v >= this.patience ? 1 : 0)
+    this.quote = false
+    const free = (m, k, side) => k >= 0 && k < N && !m.some((n) => n.side === side && (n.k === k || (n.len && k > n.k && k <= n.k + n.len)))
+    let m = []
+    if (T.copy && this.notes.size > 2 && v) { for (const c of [...this.notes.keys()].slice(-6)) { const k = ((c >> 1) + 1) % N, s = 1 - (c & 1); if (free(m, k, s)) m.push({ k, side: s }) } if (m.length > 2) return m }
+    if (T.echo) { this.quote = true; for (const c of this.past[(v >> 1) % this.past.length].slice(0, 7)) m.push({ k: c >> 1, side: c & 1 }); if (m.length > 2) return m; this.quote = false; m = [] }
+    if (T.grow) m = this.phrase.map((n) => ({ ...n }))
+    const mine = [...this.notes.keys()]
+    for (let g = 0; m.length < want && g < 300; g++) {
+      let k = Math.floor(r() * N), side = +(r() < 0.5)
+      if (mine.length && !early && r() < 0.45) { const c = r.pick(mine); k = c >> 1; side = c & 1 } // aimed at your loop
+      if (T.off ? k % 2 === 0 && r() < 0.85 : k % 2 && r() < (early ? 1 : 0.4)) continue
+      if (!free(m, k, side)) continue
+      if (m.some((n) => n.k === k) && !T.pairs) continue
+      if (m.filter((n) => n.side === side && Math.abs(n.k - k) === 1).length) continue // never the same thumb twice in a row
+      const n = { k, side }; if (T.hold && r() < T.hold && k + 2 < N && [1, 2, 3].every((q) => k + q >= N || free(m, k + q, side))) n.len = 2
+      m.push(n)
     }
-    const T = this.trick(), st = this.nextStep, fast = st < 0.3; this.mood = ['new', 'again', 'moved'][k]
-    const want = Math.min(F.notes[1] + Math.floor(this.level / 3), F.notes[0] + (F.grow ? this.round - 1 : Math.floor(this.round * 0.6)))
-    let m = k && this.motif ? this.motif.map((n) => ({ ...n })) : []; if (!m.length) this.deg = Math.floor(r() * F.scale.length)
-    const max = k === 1 ? Math.min(want, m.length + 1) : want
-    if (k === 2 && m.length > 2) m.splice(1 + Math.floor(r() * (m.length - 1)), 1)
-    const fresh = []
-    for (let g = 0; m.length < max && g < 200; g++) {
-      const s = m.length || F.off ? Math.floor(r() * F.steps) : 0
-      if (F.off ? s % F.div === 0 && r() < 0.8 : s % F.div && r() < 0.45) continue
-      if (m.some((n) => n.s === s || (n.len && s > n.s && s <= n.s + n.len))) continue
-      if (m.filter((n) => Math.abs(n.s - s) === 1).length > (this.round > 3 ? 1 : 0) && fast) continue
-      const prev = m.filter((n) => n.s < s).sort((a, b) => b.s - a.s)[0], side = prev && s - prev.s === 1 && fast ? 1 - prev.side : +(r() < 0.5)
-      const n = { s, side, deg: -1, kind: 'hit' }
-      if (F.hold && r() < F.hold && !m.some((q) => q.s > s && q.s <= s + 3) && s + 2 < F.steps) { n.kind = 'hold'; n.len = 2 }
-      m.push(n); fresh.push(n)
+    if (T.pairs) { let q = T.pairs; for (const n of [...m]) if (q && !n.len && free(m, n.k, 1 - n.side) && free(m, n.k - 1, 1 - n.side) && free(m, n.k + 1, 1 - n.side)) { m.push({ k: n.k, side: 1 - n.side }); q-- } }
+    if (T.hollow) for (const n of m) if (r() < T.hollow && m.filter((q) => !q.hollow).length > 2) n.hollow = true
+    return m
+  }
+  guards(v) { // where your loop hurts most
+    if (this.lesson && this.stage < 9) return new Set(); if (v < 1) return new Set()
+    if (this.F.wall) return new Set(Array.from({ length: N }, (_, k) => cell(k, v & 1)))
+    const g = new Set(), want = Math.min(6, 1 + Math.floor((v + this.level) / 2) + this.moreGuard), mine = [...this.notes].map(([c, n]) => [this.damage(c, n) + this.r() * 0.5, c]).sort((a, b) => b[0] - a[0])
+    for (const [, c] of mine.slice(0, Math.ceil(want / 2))) g.add(c)
+    for (let q = 0; g.size < want && q < 60; q++) g.add(Math.floor(this.r() * N * 2)); return g
+  }
+  weaks(v) { const w = new Set(), n = this.lesson && this.stage < 9 ? 0 : 3; for (let q = 0; w.size < n && q < 80; q++) { const c = Math.floor(this.r() * N * 2); if (!this.guard.has(c) && !this.phrase.some((p) => p.side === (c & 1) && (c >> 1) >= p.k && (c >> 1) <= p.k + (p.len || 0))) w.add(c) } return w } // never under a blow: these are for taking
+  write() {
+    const p = this.bars.at(-1), i = p.i + 1, v = Math.floor(i / 4), b = { i, v, t: this.end(p), step: this.stepAt(v), done: new Set(), along: new Set() }
+    if (i % 4 === 0) { this.phrase = this.compose(v); this.guard = this.guards(v); this.weak = this.weaks(v) }
+    let ph = this.phrase
+    if (i % 4 >= 2 && !this.F.grow && !(this.lesson && this.stage < 3)) { // the second half answers with one blow moved
+      if (i % 4 === 2) { const l = ph.filter((n) => !n.len), n = l.length ? this.r.pick(l) : null, k = n && [n.k + 1, n.k - 1].find((q) => q >= 0 && q < N && !ph.some((o) => o !== n && ((o.k === q) || (o.side === n.side && Math.abs(o.k - q) < 2 + (o.len || 0))))); this.phrase = ph = ph.map((o) => (o === n && k != null ? { ...o, k } : o)) }
     }
-    m.sort((a, b) => a.s - b.s)
-    // same hand never needs two blows on neighbouring fast steps
-    for (let i = 1; i < m.length; i++) if (m[i].s - m[i - 1].s === 1 && fast && m[i].side === m[i - 1].side) m[i].side = 1 - m[i].side
-    for (const n of m) if (n.deg < 0) n.deg = this.deg = Math.max(0, Math.min(9, this.deg + Math.floor(r() * 5) - 2))
-    if (k !== 1) {
-      for (const n of m) { if (n.kind === 'hollow' || T.hollow) n.kind = n.len && !T.hollow ? 'hold' : 'hit'; if (T.hollow) n.len = 0; n.both = false }
-      if (T.hollow) { const c = m.slice(1); let q = Math.max(1, Math.round(m.length * T.hollow)); while (q-- > 0 && c.length) c.splice(Math.floor(r() * c.length), 1)[0].kind = 'hollow' }
-      const tw = F.pairs ? 2 : this.round > 1 && !T.hollow && r() < 0.6 ? 1 : 0
-      for (let i = 0; i < tw; i++) { const c = m.filter((n) => n.kind === 'hit' && !n.both && !m.some((q) => Math.abs(q.s - n.s) === 1)); if (c.length) r.pick(c).both = true }
-    }
-    this.motif = m; return m.map((n) => ({ ...n }))
+    b.guard = this.guard; b.weak = this.weak; b.quote = this.quote; b.blows = ph.map((n) => ({ ...n, t: this.time(b, n.k), t1: this.time(b, n.k + (n.len || 0)), res: null })).sort((x, y) => x.t - y.t)
+    if (this.soloLeft) { this.soloLeft--; b.solo = true; b.blows = []; b.guard = new Set() }
+    this.bars.push(b); if (this.bars.length > 6) this.bars.shift(); this.on('bar', b)
   }
-  // The next phrase is written a bar ahead so the music can be scheduled on time.
-  prepare(t) { if (!this.next) { this.round++; this.nextStep = this.stepAt(this.round); const ph = this.phrase(); this.next = { T: this.trick(), ph, mood: this.mood, quote: this.quoting, step: this.nextStep } } this.on('cue', { t, ...this.next }) }
-  startRound(t) {
-    if (!this.next) this.prepare(t)
-    const c = (this.cur = this.next); this.next = null
-    if (this.echo.length) { const st = c.step; this.echo.forEach((e) => { e.t = t + e.s * st }) }
-    this.add('listen', t, c.step, { ph: c.ph, T: c.T, mood: c.mood, quote: c.quote, uni: new Set(), broke: false })
+  // ---- your loop ----
+  touching(c) { const k = c >> 1; let n = +this.notes.has(c ^ 1); for (const q of [k - 1, k + 1]) if (q >= 0 && q < N) n += this.notes.has(cell(q, 0)) + this.notes.has(cell(q, 1)); return n }
+  damage(c, n, b) { // notes that touch make each other louder, and are harder to play along with
+    const k = c >> 1, H = (q) => this.notes.has(q); let d = 1 + n.lv + Math.min(3, this.touching(c))
+    if (this.has('chord') && H(c ^ 1)) d += 2; if (this.has('off') && k % 2) d += 2; if (this.has('down') && !k) d += 4
+    if (this.has('run') && [[-2, -1], [-1, 1], [1, 2]].some(([x, y]) => [x, y].every((q) => k + q >= 0 && k + q < N && (H(cell(k + q, 0)) || H(cell(k + q, 1)))))) d += 2
+    if (this.has('reply') && b && b.blows.some((q) => q.k === k - 1 && (q.res === 'perfect' || q.res === 'good' || q.res === 'held'))) d += 3
+    if (this.has('few') && this.notes.size <= 4) d *= 2
+    if (b?.weak?.has(c)) d *= 2
+    return d
   }
-  // After an interruption: count in again and replay the round that was cut short.
-  resume(t) { if (this.over) return; if (this.cur && this.now.kind !== 'count' && !this.next) this.next = this.cur; this.nextStep = this.next?.step || this.nextStep; for (const e of this.echo) e.t = Infinity; const b = this.add('count', t, this.nextStep); this.prepare(b.t1) }
-  startParry(t) {
-    const { ph, T, step } = this.cur, notes = []
-    for (const n of ph) {
-      const s = T.back ? this.F.steps - 1 - n.s : n.s
-      const base = { s, t: t + s * step, kind: n.kind, deg: n.deg, res: null, len: n.len || 0, t1: t + (s + (n.len || 0)) * step }
-      for (const side of n.both ? [0, 1] : [T.swap ? 1 - n.side : n.side]) notes.push({ ...base, side, pair: !!n.both })
-    }
-    notes.sort((a, b) => a.t - b.t); this.earn = this.uniEarn; this.uniEarn = 0; this.hurt = 0; this.sharp = 0
-    this.add('parry', t, step, { ph, T, notes, quote: this.cur.quote })
+  sound(b, c, n) { // a note of yours comes round
+    b.done.add(c); let d = this.damage(c, n, b); if (b.guard.has(c)) d = this.has('fuzz') ? Math.floor(d / 2) : 0
+    if (!d) return this.on('blocked', { c }); this.strike(d, { c, n })
   }
-  steal(ph, T, swap) { // what your hands just played, kept as a riff
-    const N = this.F.steps, l = ph.filter((n) => n.kind !== 'hollow').map((n) => ({ p: (T.back ? N - 1 - n.s : n.s) / N, side: swap && T.swap ? 1 - n.side : n.side, deg: n.deg })).sort((a, b) => a.p - b.p); if (l.length < 3 || this.cur.quote) return
-    const sig = l.map((n) => n.p.toFixed(2) + n.side).join(), k = this.seed + this.round * 7
-    if (!this.stolen.some((q) => q.sig === sig)) this.stolen.push({ sig, from: this.id, up: 0, notes: l.slice(0, 7), name: NAMES[0][k % NAMES[0].length] + ' ' + NAMES[1][(k * 5 >> 1) % NAMES[1].length] })
+  get oldest() { let o = null; for (const [c, n] of this.notes) if (o == null || n.born < this.notes.get(o).born) o = c; return o }
+  place(c, b, perfect) { // a full loop forgets its oldest note
+    this.breath -= COST; this.stats.placed++; this.did++
+    if (this.notes.size >= this.cap) { const o = this.oldest; this.lose(o); this.on('dropped', { c: o }) }
+    const n = { lv: 0, born: this.age++ }; this.notes.set(c, n); this.stats.loop = Math.max(this.stats.loop, this.notes.size); this.on('placed', { c, perfect }); this.sound(b, c, n)
   }
-  finishListen(b) { // knew it by heart? then the blows never come
-    const total = b.ph.filter((n) => n.kind !== 'hollow').reduce((q, n) => q + (n.both ? 2 : 1), 0)
-    if (b.broke || b.uni.size < 3 || b.uni.size < total - 1) return this.startParry(b.t1)
-    this.stats.duets++; this.stats.flawless++; this.steal(b.ph, b.T, false); this.uniEarn = 0; this.hurt = 0; this.rewards(); this.take(total); this.on('duet', { n: total }); this.plan(b.t1)
+  fill(n) { if (this.soloing || this.wantSolo) return; const was = this.meter; this.meter = Math.max(0, Math.min(FULL, this.meter + n * (n > 0 && this.has('crowd') ? 1.5 : 1))); if (was < FULL && this.meter >= FULL) this.on('ready') }
+  inhale(n) { const over = this.breath + n - 8; this.breath = Math.min(8, this.breath + n); if (over > 0) this.fill(over) } // more than you can hold goes to the solo
+  get soloing() { return !!this.bar.solo }
+  solo() { // from the next bar line they can only watch
+    if (this.over || this.meter < FULL || this.notes.size < 3) return false
+    this.meter = 0; this.stats.solos++; const cur = this.bar, l = this.bars.filter((b) => b.i > cur.i && b.t - this.t > 0.25).slice(0, 2); this.soloLeft = 2 - l.length
+    for (const b of l) { b.solo = true; b.blows = []; b.guard = new Set() } this.dropped = 0; this.wantSolo = l[0]?.i ?? cur.i + 1; this.on('solo'); return true
   }
-  rewards() { if (this.techs.includes('wind')) this.heal(1); if (this.techs.includes('cresc')) this.cresc = Math.min(3, this.cresc + 1) }
-  take(n) { this.earned = Math.min(6, Math.floor(n + 1e-6)); this.breath = Math.min(this.cap, this.breath + this.earned) }
-  finishParry(b) {
-    const real = b.notes.filter((n) => n.kind !== 'hollow'), flawless = !this.hurt
-    if (flawless) { this.stats.flawless++; this.rewards(); if (this.sharp >= real.length * 0.5) this.steal(b.ph, b.T, true) }
-    this.take(this.earn); this.on('answered', { flawless, earned: this.earned, n: real.length })
-    if (this.earned < 1) { this.add('rest', b.t1, b.step); return this.prepare(this.now.t1) }
-    this.plan(b.t1)
-  }
-  plan(t) { // guard: whatever you cut last time, plus some of its own
-    const N = this.F.steps, lan = this.techs.includes('lantern'), guard = new Set(this.lastCuts), want = Math.round(N * 0.4) + this.moreGuard - (lan ? 2 : 0)
-    if (lan) for (const s of [...guard].slice(0, 2)) guard.delete(s)
-    for (let g = 0; guard.size < want && g < 99; g++) guard.add(Math.floor(this.r() * N))
-    if (!this.canPlay(this.sel)) this.sel = -1
-    this.guard = guard; this.add('plan', t, this.cur.step, { guard })
-  }
-  cost(i) { return i < 0 ? 1 : riffCost(this.riffs[i], this.techs) }
-  canPlay(i) { return i >= -1 && i < this.riffs.length && this.breath >= this.cost(i) }
-  choose(i) { if (this.over || this.now.kind !== 'plan' || !this.canPlay(i)) return false; this.sel = i; this.on('choose', i); return true }
-  startCut(b) {
-    this.cuts = []; this.broken = false; const riff = this.sel >= 0 ? this.riffs[this.sel] : null
-    const c = this.add('cut', b.t1, b.step, { guard: b.guard, riff }); this.left = riff ? 0 : Math.min(5, this.breath)
-    if (riff) { this.breath -= this.cost(this.sel); c.notes = fit(riff, this.F.steps).map((n) => ({ ...n, t: c.t + n.s * c.step, res: null })) }
-    this.prepare(c.t1); return c
-  }
-  endCut(b) {
-    if (b.riff) {
-      const clean = !this.broken && b.notes.every((n) => n.res === 'hit' || (n.res === 'skip')), id = b.riff.sig
-      if (clean) {
-        const m = b.riff.from, n = b.notes.length; this.stats.clean++; this.strike((n + (this.techs.includes('bravura') ? 4 : 0)) * (m === 'maestro' ? 2 : 1), { clean: b.riff })
-        if (m === 'reed') this.breath = Math.min(this.cap, this.breath + 2); if (m === 'bell') this.shield = true; if (m === 'moth') this.heal(1)
-        if (m === 'mirror') this.echo = b.notes.map((q) => ({ s: q.s, deg: q.deg, t: Infinity })); if (m === 'cuckoo') this.grown = { ...this.grown, [id]: ((this.grown || {})[id] || 0) + 1 }
-      }
-      this.played[id] = (this.played[id] || 0) + 1
-    } else for (const f of FIGURES) if (!this.broken && f.test(this.cuts, { foe: this.foe })) this.strike(f.dmg, { figure: f })
-    this.lastCuts = this.cuts.map((c) => c.step); if (this.cuts.length > 1) this.takes.push(this.cuts.map((c) => ({ p: c.step / this.F.steps, deg: c.deg ?? Math.floor(c.step * 9 / this.F.steps), v: b.riff ? b.riff.from : null, side: c.side })))
-  }
+  strike(d, info) { if (this.over) return; this.foe.hp = Math.max(this.lesson && this.stage < 9 ? 1 : 0, this.foe.hp - d); this.on('cut', { d, ...info }); if (!this.foe.hp) { this.over = 'won'; this.on('over', 'won') } }
+  lose(c) { this.notes.delete(c); this.gone.set(c, this.t) }
   heal(n) { const h = Math.min(n, this.maxHp - this.hp); if (h > 0) { this.hp += h; this.on('heal', h) } }
-  wound(n, note) {
-    if (this.over) return
-    this.hurt++; this.streak = 0
-    if (this.shield) { this.shield = false; this.on('grace', note); return } if (this.grace > 0) { this.grace--; this.on('grace', note); return }
-    this.hp -= n; this.on('wound', note); if (this.hp <= 0) { this.hp = 0; this.over = 'lost'; this.on('over', 'lost') }
+  wound(n) {
+    if (this.over) return; this.streak = 0; this.hurtVerse++; const c = cell(n.k, n.side)
+    if (this.notes.has(c) && n.res === 'miss') { this.lose(c); this.on('knocked', { c }) }
+    if (this.grace > 0) { this.grace--; return this.on('grace', n) } this.fill(-4)
+    if (this.lesson && this.stage < 9) return this.on('wound', n)
+    this.hp -= this.bar.v >= this.patience ? 2 : 1; this.on('wound', n); if (this.hp <= 0) { this.hp = 0; this.over = 'lost'; this.on('over', 'lost') }
   }
-  strike(d, info) { if (this.over) return; this.foe.hp = Math.max(0, this.foe.hp - d); this.on('cut', { d, ...info }); if (!this.foe.hp) { this.over = 'won'; if (this.now.kind === 'cut' && this.cuts.length > 1) this.takes.push(this.cuts.map((c) => ({ p: c.step / this.F.steps, deg: c.deg ?? Math.floor(c.step * 9 / this.F.steps), v: this.now.riff ? this.now.riff.from : null, side: c.side }))); this.on('over', 'won') } }
-  get now() { return this.bars[this.bars.length - 1] }
+  miss(n) { if (n.res === 'miss') return; n.res = 'miss'; this.stats.miss++; this.wound(n) }
+  // The lesson moves on when you have done the thing, not when the clock says so.
+  learn() { if (!this.lesson || this.stage > 3) return; const s = this.stage; if (s === 0 && this.stats.perfect + this.stats.good >= 5) this.stage = 1; else if (s === 1 && this.stats.placed >= 2) this.stage = 2, this.seen = this.bar.i; else if (s === 2 && this.bar.i > this.seen + 2) this.stage = 3; else if (s === 3 && this.stats.along >= 3) this.stage = 9; if (s !== this.stage) this.on('stage', this.stage) }
   update(t) {
-    for (let g = 0; g < 50 && !this.over; g++) {
-      const b = this.now
-      while (this.echo.length && t >= this.echo[0].t && !this.over) { const e = this.echo.shift(); this.strike(1, { echo: true, deg: e.deg }) } if (this.over) return
-      if (b.kind === 'parry') {
-        for (const n of b.notes) {
-          if (n.res === null && t > n.t + GOOD) { if (n.kind === 'hollow') { n.res = 'let'; this.on('let', n) } else this.miss(n, b) }
-          if (n.res === 'held' && t > n.t1 + GOOD) { n.res = 'good'; this.gain(0.5, n) }
-          if (this.over) return
-        }
-        if (b.notes.every((n) => n.res !== null && n.res !== 'held') && t >= b.t1 - 0.02) this.finishParry(b)
-        else if (t >= b.t1 + GOOD) this.finishParry(b)
-        else return
-      } else {
-        if (b.kind === 'cut' && b.riff) for (const n of b.notes) if (n.res === null && t > n.t + GOOD) { n.res = b.riff.from === 'liar' && b.guard.has(n.s) ? 'skip' : 'miss'; if (n.res === 'miss') this.on('dropped', n) }
-        if (t < b.t1 + (b.kind === 'cut' ? 0.09 : 0)) return
-        if (b.kind === 'count' || b.kind === 'rest') this.startRound(b.t1)
-        else if (b.kind === 'listen') this.finishListen(b)
-        else if (b.kind === 'plan') this.startCut(b)
-        else { this.endCut(b); if (!this.over) this.startRound(b.t1) }
-      }
+    this.t = t; this.learn()
+    while (!this.over && this.bars.at(-1).t < t + this.bars.at(-1).step * N * 1.2) {
+      const nx = this.bars.at(-1).i + 1; if (nx % 4 === 0 && nx) this.verse(nx / 4); this.write()
+    }
+    for (const b of this.bars) {
+      if (this.over) return; if (b.t > t + 0.2 || b.count) continue
+      for (const n of b.blows) { if (n.res === null && t > n.t + this.gw) { if (n.hollow) { n.res = 'let'; this.on('let', n) } else this.miss(n) } if (n.res === 'held' && t > n.t1 + this.gw) { n.res = 'good' } if (this.over) return }
+      if (b.solo) { if (!b.closed && t > this.end(b) + this.gw) { b.closed = true; for (const c of this.notes.keys()) if (!b.done.has(c)) this.dropped++; if (!this.bars.some((q) => q.solo && !q.closed)) { this.wantSolo = 0; const clean = !this.dropped; if (clean && this.has('wind')) this.heal(2); this.on('soloed', { clean }) } } continue }
+      for (const [c, n] of [...this.notes]) if (!b.done.has(c) && t >= this.time(b, c >> 1)) { if (t - this.time(b, c >> 1) > 0.3) b.done.add(c); else this.sound(b, c, n); if (this.over) return }
+      if (this.has('delay')) for (const [c] of [...this.notes]) { const e = c + 2, k = e >> 1; if (k < N && !this.notes.has(e) && !b.guard.has(e) && !b.done.has(100 + e) && t >= this.time(b, k)) { b.done.add(100 + e); if (t - this.time(b, k) < 0.3) this.strike(2, { c: e, soft: true }); if (this.over) return } }
     }
   }
-  miss(n, b) {
-    n.res = 'miss'; this.stats.miss++
-    const twin = n.pair && b.notes.find((o) => o !== n && o.pair && o.t === n.t)
-    if (twin && twin.res === 'miss') return
-    this.wound(1, n)
+  verse(v) {
+    if (this.F.eat && this.hurtVerse && this.notes.size > 2) { const [c] = [...this.notes].sort((a, b) => a[1].born - b[1].born)[0]; this.lose(c); this.on('eaten', { c }) }
+    if (v === this.patience) this.on('fury')
+    this.shiftNext = this.F.shift && v > 0; this.hurtVerse = 0
+    if (this.shiftNext) { const m = new Map(); for (const [c, n] of this.notes) m.set((c + 2) % (N * 2), n); this.notes = m; for (const b of this.bars) if (b.t <= this.t) for (const c of m.keys()) b.done.add(c); this.on('shifted') }
   }
-  gain(k, n) { this.earn += n.pair ? k * 0.75 : k }
+  near(t) { let q = null; for (const b of this.bars) if (!b.count) for (let k = 0; k < N; k++) { const o = t - this.time(b, k); if (!q || Math.abs(o) < Math.abs(q.off)) q = { b, k, off: o } } return q }
   press(side, t) {
     this.update(t); if (this.over) return
-    let b = this.now
-    if (b.kind === 'listen' && t > b.t1 - Math.min(GOOD, b.step / 2)) { this.finishListen(b); b = this.now }
-    if (b.kind === 'plan' && t > b.t1 - 0.09) b = this.startCut(b)
-    if (b.kind === 'listen') { // singing along: one wrong tap and you have lost the tune
-      if (b.broke) return
-      const i = b.ph.findIndex((n, j) => n.kind !== 'hollow' && (n.both || n.side === side) && !b.uni.has(j * 2 + side) && Math.abs(t - b.t - n.s * b.step) <= GOOD)
-      if (i < 0) { b.broke = true; this.on('lostit'); return }
-      b.uni.add(i * 2 + side); this.stats.unison++; this.uniEarn += this.techs.includes('voice') ? 1 : 0.5; this.on('unison', { ...b.ph[i], side }); return
+    const c = this.bars.flatMap((b) => b.blows).filter((n) => n.res === null && n.side === side && Math.abs(t - n.t) <= this.gw).sort((x, y) => Math.abs(t - x.t) - Math.abs(t - y.t))[0]
+    if (c) {
+      const off = t - c.t, own = this.notes.get(cell(c.k, side)); if (c.hollow) { c.res = 'fooled'; this.on('fooled', c); return this.wound(c) }
+      this.stats.off.push(off); const p = Math.abs(off) <= this.pw; c.res = c.len ? 'held' : p ? 'perfect' : 'good'; c.how = p ? 'perfect' : 'good'
+      if (p) { this.stats.perfect++; this.streak++; this.stats.best = Math.max(this.stats.best, this.streak); if (own && own.lv < 2) { own.lv = Math.min(2, own.lv + (this.has('forge') ? 2 : 1)); this.on('forged', { c: cell(c.k, side), lv: own.lv }) } } else { this.stats.good++; this.streak = 0 }
+      this.inhale(p || this.has('air') ? 1 : 0.5); this.fill(p ? 1 : 0.4); this.on('parry', { ...c, p, off }); if (p && this.has('thorn')) this.strike(2, { thorn: true }); return
     }
-    if (b.kind === 'parry') {
-      const c = b.notes.filter((n) => n.res === null && n.side === side && Math.abs(t - n.t) <= GOOD).sort((x, y) => Math.abs(t - x.t) - Math.abs(t - y.t))[0]
-      if (!c) { // swinging at nothing: the next blow on that side gets through
-        this.stats.stray++; this.streak = 0
-        const nx = b.notes.find((n) => n.res === null && n.side === side && n.kind !== 'hollow' && n.t > t)
-        if (nx) { nx.res = 'miss'; nx.spoiled = true; this.stats.miss++; this.on('spoil', nx); this.wound(1, nx) } else this.on('stray', { side })
-        return
-      }
-      const off = t - c.t
-      if (c.kind === 'hollow') { c.res = 'fooled'; this.on('fooled', c); this.wound(1, c); return }
-      this.stats.off.push(off)
-      if (Math.abs(off) <= this.pw) {
-        this.stats.perfect++; this.sharp++; this.streak++; this.stats.best = Math.max(this.stats.best, this.streak); c.res = c.len ? 'held' : 'perfect'
-        this.gain(1, c); this.on('perfect', { ...c, off })
-        if (this.techs.includes('thorn') && this.streak % 3 === 0) this.strike(2, { thorn: true })
-      } else { this.stats.good++; this.streak = 0; c.res = c.len ? 'held' : 'good'; this.gain(this.techs.includes('palm') ? 1 : 0.5, c); this.on('good', { ...c, off }) }
-      return
-    }
-    if (b.kind !== 'cut' || this.broken) return
-    if (b.riff) {
-      const n = b.notes.filter((q) => q.res === null && q.side === side && Math.abs(t - q.t) <= GOOD).sort((x, y) => Math.abs(t - x.t) - Math.abs(t - y.t))[0]
-      if (!n) { this.broken = true; this.on('fumble', {}); return }
-      n.res = 'hit'; const from = b.riff.from, i = b.notes.indexOf(n), perfect = Math.abs(t - n.t) <= this.pw, blocked = b.guard.has(n.s) && from !== 'drum'
-      const c = { step: n.s, side, perfect, deg: n.deg }; this.cuts.push(c)
-      if (blocked) { this.on('guarded', { step: n.s }); return }
-      let d = this.base(n.s, perfect) + b.riff.up + ((this.grown || {})[b.riff.sig] || 0) + (this.techs.includes('medley') && !this.played[b.riff.sig] ? 1 : 0)
-      if (from === 'waltz' && i % 3 === 2) d += 3; if (from === 'hiccup' && n.s % this.F.div) d += 2; if (from === 'duo' && (!i || i === b.notes.length - 1)) d += 4; if (from === 'metro') d += Math.min(3, this.round >> 1)
-      return this.strike(d, { ...c, riff: b.riff })
-    }
-    if (this.left <= 0) { this.on('spent'); return }
-    const k = Math.round((t - b.t) / b.step), off = t - b.t - k * b.step
-    if (k < 0 || k >= this.F.steps) return
-    if (Math.abs(off) > Math.min(0.095, b.step * 0.42) || this.cuts.some((c) => c.step === k)) { this.broken = true; this.on('fumble', { step: k }); return }
-    this.left--; this.breath--
-    if (b.guard.has(k)) { this.on('guarded', { step: k }); return }
-    const c = { step: k, side, perfect: Math.abs(off) <= this.pw }; this.cuts.push(c)
-    this.strike(this.base(k, c.perfect), c)
+    const q = this.near(t), id = q && cell(q.k, side), ok = q && Math.abs(q.off) <= Math.min(0.125, q.b.step * 0.42)
+    if (!q || t < this.bars[0].t) return; if (this.bars[0].count && t < this.end(this.bars[0]) - 0.13) return
+    if (!ok) { // a blow you only just missed has already cost you; anything else off the beat costs a breath
+      if (this.bars.some((b) => b.blows.some((n) => n.side === side && n.res === 'miss' && !n.spoiled && t - n.t < 0.24 && t > n.t))) return
+      if (this.breath >= 1) { this.breath--; this.streak = 0; this.stats.stray++; return this.on('stray', { side, why: 'off' }) } return this.stray(side, t, 'off') } const n = this.notes.get(id), p = Math.abs(q.off) <= this.pw
+    if (q.b.solo) { if (!n || q.b.along.has(id)) { this.dropped++; return this.on('stray', { side, why: 'solo' }) } q.b.along.add(id); q.b.done.add(id); this.stats.off.push(q.off); return this.strike(this.damage(id, n, q.b) * (this.has('big') ? 4 : 3) + (p ? 1 : 0), { c: id, n, solo: true, p }) }
+    if (n) { if (q.b.along.has(id)) return this.stray(side, t, 'twice'); q.b.along.add(id); this.stats.along++; this.stats.off.push(q.off); this.fill(p ? 0.6 : 0.3); this.on('along', { c: id, p }); if (!q.b.guard.has(id)) this.strike(this.damage(id, n, q.b), { c: id, along: true }); return }
+    if (t - (this.gone.get(id) ?? -9) < q.b.step * N) return // you were playing along with a note that has only just gone
+    if (q.b.guard.has(id)) return this.stray(side, t, 'guard')
+    if (this.lesson && this.stage < 1) return
+    if (this.breath < COST) return this.stray(side, t, 'breath')
+    this.stats.off.push(q.off); this.place(id, q.b, p)
   }
-  base(k, perfect) {
-    return (perfect ? 2 : 1) + this.cresc + (k === 0 && this.techs.includes('down') ? 3 : 0) + (k % this.F.div && this.techs.includes('off') ? 1 : 0) + (this.techs.includes('quote') && this.cur.ph.some((n) => n.s === k) ? 1 : 0)
+  stray(side, t, why) { // the next blow on that side gets through
+    this.stats.stray++; this.streak = 0; const nx = this.bars.flatMap((b) => b.blows).filter((n) => n.res === null && !n.hollow && n.side === side && n.t > t).sort((a, b) => a.t - b.t)[0]
+    this.on('stray', { side, why }); if (nx && nx.t < t + this.bar.step * N) { nx.spoiled = true; this.miss(nx) }
   }
   release(side, t) {
-    if (this.over || this.now.kind !== 'parry') return
-    const n = this.now.notes.find((o) => o.res === 'held' && o.side === side); if (!n) return
-    if (t < n.t1 - 0.16) { n.res = 'miss'; this.stats.miss++; this.on('spoil', n); this.wound(1, n) } else { n.res = 'perfect'; this.sharp++; this.gain(1, n); this.on('released', n) }
+    if (this.over) return; const n = this.bars.flatMap((b) => b.blows).find((o) => o.res === 'held' && o.side === side); if (!n) return
+    if (t < n.t1 - 0.17) { this.on('early', n); this.miss(n) } else { n.res = n.how; this.inhale(1); this.fill(1); this.on('released', n) }
   }
+  // Coming back from a pause: everything unanswered moves to after a fresh count-in.
+  resume(t) { if (this.over) return; const i = this.bar.i, st = this.bar.step; this.bars = [{ i: Math.max(-1, i - 1), t, step: st, blows: [], guard: new Set(), done: new Set(), along: new Set(), count: true }]; this.soloLeft = this.wantSolo ? 2 : 0; this.t = t; this.write(); this.write() }
 }

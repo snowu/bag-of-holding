@@ -1,49 +1,41 @@
-// Parry in a real browser. One duel against the live audio clock (paused once),
-// then a whole night on a hand-turned clock through the real menus, then the song.
+// Parry in a real browser. lesson: the first duel by touch against the live audio
+// clock, paused once. night: nine duels through the menus on a hand-turned clock,
+// with a reload. looks: every foe mid-song.  node tools/parry-ui.mjs [lesson|night|looks]
 import { harness } from './harness.mjs'
 import { FOES } from '../parry/duel.js'
 const h = await harness(); let fails = 0; const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
-const player = () => {
-  // Plays perfectly, sings along with tunes it knows, and picks the best riff it can afford.
-  window.__plan = (d, b) => {
-    const hands = (n) => (n.both ? [0, 1] : [n.side])
-    if (b.kind === 'listen') return b.mood === 'yours' || b.mood === 'again' && window.__sing ? b.ph.filter((n) => n.kind !== 'hollow').flatMap((n) => hands(n).map((s) => ({ t: b.t + n.s * b.step, s }))) : []
-    if (b.kind === 'parry') return b.notes.filter((n) => n.kind !== 'hollow').flatMap((n) => [{ t: n.t, s: n.side }, ...(n.len ? [{ t: n.t1, s: n.side, up: 1 }] : [])])
-    if (b.kind === 'plan') { let q = -1; d.riffs.forEach((f, i) => { if (d.canPlay(i)) q = i }); d.choose(q); return [] }
-    if (b.kind === 'cut') return b.riff ? b.notes.map((n) => ({ t: n.t, s: n.side })) : [...Array(d.F.steps).keys()].filter((s) => !b.guard.has(s)).slice(0, Math.min(5, d.breath)).map((s, i) => ({ t: b.t + s * b.step, s: i & 1 }))
-    return []
+const part = process.argv[2] || 'all', is = (p) => part === 'all' || part === p
+const player = () => { // sees what is on the lane and answers it exactly
+  window.__due = (d, t, S) => { S.seen ||= new Set(); S.q ||= []; const N = 8
+    for (const b of d.bars) for (const n of b.blows) if (!S.seen.has(n) && n.t < t + 0.3) { S.seen.add(n); if (n.hollow) continue; S.q.push({ t: n.t, s: n.side }); if (n.len) S.q.push({ t: n.t1, s: n.side, up: 1 }) }
+    for (const b of d.bars) if (!b.count) for (let k = 0; k < N; k++) { const T = d.time(b, k), id = b.i * 100 + k; if (T - t > 0.17 || T < t || S.seen.has(id)) continue; S.seen.add(id); let room = Math.floor(d.breath / 3)
+      for (const s of [0, 1]) { const c = k * 2 + s; if (b.blows.some((q) => q.side === s && q.k <= k && k <= q.k + (q.len || 0))) continue; if (d.notes.has(c)) S.q.push({ t: T, s }); else if (!b.solo && room && !b.guard.has(c) && d.notes.size < d.cap && d.stage > 0) { room--; S.q.push({ t: T, s }) } } }
+    const now = S.q.filter((p) => t >= p.t); S.q = S.q.filter((p) => t < p.t); return now }
+  window.__fast = (stop) => { const L = __parry; let c = L.clock, S = {}; const d0 = L.D; for (let i = 0; i < 40000 && L.D === d0; i++) { c += 0.01; L.clock = c; L.update(0.01); const d = L.D; if (!d) break; if (d.over) continue; if (stop && L.t > stop && d.notes.size > 3 && d.bar.blows.length > 1) break; for (const p of __due(d, L.t, S)) L.tapped(p.s, p.up); if (d.meter >= 24 && !stop) d.solo() } return d0.over }
+}
+const page = await h.open('parry', { width: 360, height: 640 }), shot = (n) => page.screenshot({ path: `.shots/parry-${n}.png` }); await page.waitForTimeout(200); await page.evaluate(player)
+if (is('lesson')) {
+  await shot('title'); const client = await page.context().newCDPSession(page); await page.click('#play'); await page.waitForFunction(() => __parry.D)
+  await page.evaluate(() => { // real pointer events, on the live clock
+    const S = {}, cv = document.querySelector('#c'), send = (s, up) => cv.dispatchEvent(new PointerEvent(up ? 'pointerup' : 'pointerdown', { bubbles: true, pointerId: 10 + s, clientX: s ? 280 : 80, clientY: 560 }))
+    window.__stages = new Set(); const tick = () => { const L = __parry, d = L.D; if (d && !d.over && document.querySelector('#pause').hidden) { __stages.add(d.stage); for (const p of __due(d, L.t, S)) { send(p.s, p.up); if (!p.up && !p.hold) setTimeout(() => { if (!d.bars.some((b) => b.blows.some((n) => n.res === 'held' && n.side === p.s))) send(p.s, true) }, 60) } if (d.meter >= 24 && d.stage === 9) { const [x, y] = L.soloAt(); cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5, clientX: x, clientY: y })) } } setTimeout(tick, 3) }; tick() })
+  const seen = {}; let paused = false, solo = false
+  for (const end = Date.now() + 75000; Date.now() < end;) { const s = await page.evaluate(() => ({ D: !!__parry.D, st: __parry.D?.stage, i: __parry.D?.bar.i, solo: __parry.D?.soloing, n: __parry.D?.notes.size, over: __parry.D?.over })); if (!s.D) break
+    if (!seen[s.st] && s.i > (seen.last ?? -1)) { seen[s.st] = 1; seen.last = s.i; await shot('stage' + s.st) } if (s.solo && !solo && !s.over) { solo = true; await page.waitForTimeout(500); await shot('solo') }
+    if (s.st === 2 && !paused) { paused = true; await page.click('#hold'); await page.waitForTimeout(500); await shot('pause'); await page.click('#unpause') } await page.waitForTimeout(120) }
+  const r = await page.evaluate(() => ({ title: document.querySelector('#pick-title').textContent, text: document.querySelector('#pick-text').textContent, stages: [...__stages].join(), calib: __parry.calib, at: __parry.R?.at })); await shot('won')
+  check(r.at === 1 && r.stages === '0,1,2,3,9' && paused, `the lesson, by touch on the live clock, paused once: ${r.title}, ${r.text}, stages ${r.stages}, solo ${solo}, correction ${(r.calib * 1000).toFixed(0)}ms`)
+}
+if (is('night')) {
+  await page.evaluate(() => { __parry.save.del('run'); __parry.save.set('taught', true); __parry.title(); __parry.clock = 0 }); await page.click('#play'); await shot('tonight'); await page.click('#pick-list .choice'); let reloaded = false, duels = 0, shown = {}
+  for (let i = 0; i < 80; i++) {
+    const s = await page.evaluate(() => ({ D: !!__parry.D, done: __parry.R?.done, at: __parry.R?.at, st: __parry.R?.stage, title: document.querySelector('#pick-title').textContent })); if (s.done) break
+    if (s.D) { const o = await page.evaluate(() => __fast()); duels++; if (o !== 'won') { check(false, `the flawless player ${o} duel ${s.at + 1}`); break } continue }
+    if (s.at === 4 && !reloaded) { reloaded = true; await page.reload(); await page.waitForTimeout(300); await page.evaluate(player); await page.evaluate(() => { __parry.clock = 0 }); await page.click('#resume'); check(await page.evaluate(() => __parry.R.at === 4 && __parry.R.pedals.length > 0 && __parry.R.hook.length >= 3), 'the night survives a reload, loop and all'); continue }
+    const k = s.st + (s.at % 3 === 2 ? 'boss' : ''); if (!shown[k]) { shown[k] = 1; await page.waitForTimeout(120); await shot('at-' + k) } const b = await page.$$('#pick-list .choice'); if (!b.length) { check(false, 'stuck'); break } await b[i % b.length].click({ position: { x: 20, y: 14 } }); await page.waitForTimeout(20)
   }
-  window.__live = () => { const L = __parry; let bar, plan = []; const tick = () => { const d = L.D; if (d && !d.over) { const b = d.now, t = L.t; if (b !== bar) { bar = b; plan = __plan(d, b) } for (const p of plan) if (!p.done && t >= p.t - 0.004) { p.done = 1; L.tapped(p.s, p.up) } } window.__auto = setTimeout(tick, 2) }; tick() }
-  window.__fast = () => { const L = __parry; let c = 0, bar, plan = []; const d0 = L.D; for (let i = 0; i < 60000 && L.D === d0; i++) { c += 0.008; L.clock = c; L.update(0.008); const d = L.D; if (!d) break; if (d.over) continue; const b = d.now, t = L.t; if (b !== bar) { bar = b; plan = __plan(d, b) } for (const p of plan) if (!p.done && t >= p.t) { p.done = 1; L.tapped(p.s, p.up) } } return d0.over }
+  const end = await page.evaluate(() => ({ done: __parry.R?.done, n: __parry.R?.song.length, p: __parry.R?.pedals.length, late: __parry.save.get('late', 0) })); await shot('ending'); check(end.done && end.late === 1 && end.n === 9, `a whole night by the menus: ${duels} duels, ${end.p} pedals`)
+  await page.evaluate(() => { __parry.clock = null }); await page.click('#pick-list .choice'); await page.waitForTimeout(2500); await shot('song'); check(await page.evaluate(() => !!__parry.song), 'the night plays back as a song'); await page.mouse.click(180, 560); await page.waitForTimeout(100); check(await page.isVisible('#pick'), 'and stops on a tap')
 }
-const page = await h.open('parry', { width: 360, height: 640 }), shot = (n) => page.screenshot({ path: `.shots/parry-${n}.png` }); await page.waitForTimeout(200); await shot('title'); await page.evaluate(player)
-const part = process.argv[2] || 'all'
-if (part !== 'foes') {
-await page.click('#play'); await page.waitForTimeout(300); await shot('help'); await page.click('#help-close'); await page.waitForTimeout(300); await shot('map')
-await page.click('#map-host .node.open'); await page.waitForTimeout(200); await shot('foe')
-await page.evaluate(() => { window.__sing = true; __live() }); await page.click('#pick-list .choice')
-const shots = { listen: 0, parry: 0, plan: 0, cut: 0 }
-for (let i = 0; i < 700; i++) { const s = await page.evaluate(() => ({ k: __parry.D?.now.kind, p: __parry.D ? (__parry.t - __parry.D.now.t) / __parry.D.now.len : 0 })); if (!s.k) break; if (s.k in shots && !shots[s.k] && s.p > 0.55) { shots[s.k] = 1; await shot(s.k) } if (i === 30) { await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; document.dispatchEvent(new Event('visibilitychange')) }); await page.waitForTimeout(1200); await page.click('#unpause') } await page.waitForTimeout(80) }
-const r = await page.evaluate(() => ({ title: document.querySelector('#pick-title').textContent, text: document.querySelector('#pick-text').textContent, hp: __parry.R.hp })); await shot('won')
-check(/bow/.test(r.title) && r.hp >= 9, `live duel, paused once mid-song: "${r.title}", ${r.text}, ♥${r.hp}`)
-// the rest of the night, by the menus
-await page.evaluate(() => clearTimeout(window.__auto)); const seen = {}; let reloaded = false
-for (let i = 0; i < 200; i++) {
-  const s = await page.evaluate(() => ({ st: __parry.R?.stage, D: !!__parry.D, map: !document.querySelector('#map').hidden, title: document.querySelector('#pick-title').textContent, done: __parry.R?.done, act: __parry.R?.act }))
-  if (s.done || !s.st) break
-  if (s.D) { const over = await page.evaluate(() => __fast()); if (over !== 'won') { check(false, `the flawless player: ${over} against ` + await page.evaluate(() => __parry.R?.foe?.id)); break } continue }
-  await page.evaluate(() => { __parry.clock = 0 })
-  if (s.map) { if (s.act === 1 && !reloaded) { reloaded = true; await page.reload(); await page.waitForTimeout(300); await page.evaluate(player); await page.click('#resume'); await page.waitForTimeout(100); check(await page.evaluate(() => __parry.R.act === 1 && __parry.R.beaten.length > 1), 'the night survives a reload'); continue } const n = await page.$$('#map-host .node.open'); await n[i % n.length].click({ timeout: 4000 }); continue }
-  if (!seen[s.st]) { seen[s.st] = 1; await page.waitForTimeout(150); await shot('at-' + s.st) }
-  const b = await page.$$('#pick-list .choice:not([disabled])'); if (!b.length) { check(false, `stuck at ${s.st}`); break } await b[s.st === 'shop' ? b.length - 1 : 0].click({ position: { x: 20, y: 14 } }); await page.waitForTimeout(20)
-}
-const end = await page.evaluate(() => ({ done: __parry.R?.done, n: __parry.R?.song.length, bars: __parry.R?.song.reduce((a, d) => a + d.bars.length, 0), duets: __parry.R?.duets, riffs: __parry.R?.riffs.length, late: __parry.save.get('late', 0) })); await shot('ending')
-check(!!end.done && end.late === 1, `a whole night by the menus: ending "${end.done}", ${end.n} duels, ${end.bars} bars of song, ${end.duets} duets, ${end.riffs} riffs, stages ${Object.keys(seen).join(' ')}`)
-await page.click('#pick-list .choice', { timeout: 4000 }); await page.waitForTimeout(2500); await shot('song'); check(await page.evaluate(() => !!__parry.song), 'the night plays back as a song'); await page.mouse.click(180, 560); await page.waitForTimeout(100)
-}
-if (part !== 'night') {
-const riffs = [['drum', 4], ['mirror', 5], ['waltz', 3]].map(([from, n], i) => ({ sig: 's' + i, from, up: i, name: ['Midnight Staircase', 'Left-handed Apology', 'Salt Ferry'][i], notes: Array.from({ length: n }, (_, k) => ({ p: k / n, side: k & 1, deg: k })) }))
-// every foe, drawn mid-song, with riffs in hand
-for (const id of Object.keys(FOES)) { await page.evaluate(([id, riffs]) => { __parry.clock = 0; __parry.begin(id, { hp: 9, maxHp: 10, riffs: riffs, techs: ['breath'] }); let c = 0; const want = { drum: 'plan', waltz: 'cut', crab: 'parry', moth: 'parry', duo: 'parry', metro: 'parry' }[id] || 'parry'; setTimeout(() => { for (let i = 0; i < 9000; i++) { c += 0.008; __parry.clock = c; __parry.update(0.008); const d = __parry.D, b = d.now; if (b !== window.__b) { window.__b = b; window.__p = __plan(d, b) } if (b.kind === want && (__parry.vis - b.t) / b.len > 0.45) break; for (const p of window.__p) if (!p.done && __parry.t >= p.t) { p.done = 1; __parry.tapped(p.s, p.up) } } }, 60) }, [id, riffs]); await page.waitForTimeout(260); await shot('foe-' + id) }
-}
+if (is('looks')) for (const id of Object.keys(FOES)) { await page.evaluate((id) => { __parry.clock = 0; __parry.R = __parry.U.newRun(3, { at: { reed: 0, cuckoo: 0, drum: 1, hiccup: 1, duo: 2, liar: 3, bell: 4, moth: 4, crab: 5, metro: 5, mirror: 7, maestro: 8 }[id], pedals: ['chord'], song: [{ loop: [{ c: 1 }, { c: 4 }, { c: 9 }, { c: 12 }] }] }); __parry.begin({ id, pedals: [] }) }, id); await page.waitForTimeout(40); await page.evaluate(() => __fast(24)); await page.waitForTimeout(150); await shot('foe-' + id) }
 await h.done(fails)
