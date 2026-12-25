@@ -27,15 +27,5 @@ export const GAMES = [
     "blurb": "Small puzzles you solve with your own past selves.",
     "font": "Unbounded",
     "weight": 800
-  },
-  {
-    "id": "parry",
-    "name": "Parry",
-    "bg": "#160d1f",
-    "color": "#ff8a5c",
-    "orientation": "portrait",
-    "blurb": "A sword duel you win by building a beat.",
-    "font": "Pirata One",
-    "scale": 1.4
   }
 ]
