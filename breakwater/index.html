@@ -24,7 +24,7 @@ body, button { font-family: var(--sans); }
 #o { pointer-events: none; }
 /* prints and signs */
 .print { display: block; } .print .i { fill: var(--ink); } .print .w { fill: #f8edcf; } .print .l, .print .c { fill: none; stroke-linecap: round; stroke-linejoin: round; } .print .l { stroke: var(--ink); } .print .c { stroke: #f8edcf; }
-.sign { width: 1.05em; height: 1.05em; fill: currentColor; vertical-align: -.17em; } .good { color: #8ff0c0; } .bad { color: #ff9aa6; } [style*="--c"] { color: var(--c); }
+.sign { width: 1.05em; height: 1.05em; fill: currentColor; vertical-align: -.17em; } .sign .pen { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } .good { color: #8ff0c0; } .bad { color: #ff9aa6; } [style*="--c"] { color: var(--c); }
 /* anything on paper is written in ink, tinted by the colour it had */
 #tip .good, .page .good { color: var(--green); } #tip .bad, .page .bad { color: var(--red); } #tip [style*="--c"], .page [style*="--c"] { color: color-mix(in oklab, var(--c) 30%, #2a1712); }
 .sub { font-size: 13px; } .home, .mute { opacity: .8; } .mute .sign { width: 24px; height: 24px; }
@@ -98,7 +98,7 @@ body, button { font-family: var(--sans); }
 .choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 3px; align-items: start; align-content: start; font: 500 16px/1.27 var(--sans); color: #332a38; background: var(--grain), linear-gradient(#fbf3da, #ecdcb2); border: 0; border-radius: 3px; padding: 11px 13px; box-shadow: 0 2px 5px #3a200870, inset 0 0 0 1px #7a5a2c80; }
 .choice.pic { grid-template-columns: 58px minmax(0, 1fr) auto; column-gap: 12px; }
 .choice .big { grid-row: 1 / span 2; width: 58px; height: 54px; } .choice .big .print { width: 100%; height: 100%; border: 1.5px solid var(--ink); background: color-mix(in oklab, var(--k, #c8963e) 78%, #7a5a3a); }
-.choice .big.stamp { height: 58px; display: grid; place-items: center; font-size: 28px; line-height: 1; border-radius: 50%; border: 2px solid #7d3b12; outline: 1px dashed #7d3b1290; outline-offset: -6px; background: #fff5d850; } .stamp > i { font-style: normal; filter: sepia(.75) saturate(1.5) contrast(1.05); }
+.choice .big.stamp { height: 58px; display: grid; place-items: center; font-size: 28px; line-height: 1; border-radius: 50%; border: 2px solid #7d3b12; outline: 1px dashed #7d3b1290; outline-offset: -6px; background: #fff5d850; } .stamp > i { font-style: normal; color: #7d3b12; }
 .choice b.t { font-size: 18px; line-height: 1.15; margin: 0; color: var(--ink); } .choice.bare b.t { grid-column: 1 / -1; }
 .choice .tag { font: 800 14px/20px var(--sans); color: var(--red); white-space: nowrap; } .choice .tag .sign { width: 13px; height: 13px; vertical-align: -1px; }
 .choice .tx { grid-column: 1 / -1; } .choice.pic .tx { grid-column: 2 / -1; } .choice .tx b { display: inline; font: inherit; font-weight: 800; color: inherit; }
