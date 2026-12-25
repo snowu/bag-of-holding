@@ -15,8 +15,8 @@ export const GAMES = [
   },
   {
     id: 'threefold', name: 'Threefold', bg: '#10121f', color: '#7fe3d0', orientation: 'portrait',
-    blurb: 'Three of you, one minute, on top of a clocktower. Hold a gate for yourself, boost yourself up a ledge, and keep every minute you win as a sculpture.',
-    tags: '3D · time-loop tactics · every room solvable',
+    blurb: 'Solve a room with your own past selves. 24 hand-made rooms with one trick each, three new ones every day, and an endless run.',
+    tags: '3D · time-loop puzzles · every room solvable',
     icon: `<rect width="100" height="100" fill="#10121f"/><g stroke-width="5" fill="none"><path d="M50 14 L78 66 L22 66z" stroke="#7fe3d0"/><path d="M50 26 L82 82 L18 82z" stroke="#ffb86b" opacity=".75"/><path d="M50 40 L74 82 L26 82z" stroke="#ff7ea8" opacity=".9"/></g><circle cx="50" cy="60" r="7" fill="#fff"/>`,
   },
   {
