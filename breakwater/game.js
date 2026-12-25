@@ -9,7 +9,7 @@ import { art, sign } from './ink.js'
 import * as A from './sound.js'
 import { makeGfx } from './gfx.js'
 import { every, keepPicture } from '../shared/core.js'
-offline('../'); installButton($('#install'))
+offline('../', { safe: () => !lesson && !toy && !stroke && (mode === 'title' || mode === 'dusk' || !$('#pick').hidden) }); installButton($('#install'))
 const save = store('breakwater'), cv = $('#c'), ov = $('#o'), c2 = ov.getContext('2d'); let gfx
 try { gfx = makeGfx(cv) } catch (e) { $('#title p').textContent = e.message + ' Breakwater needs it to draw the sea.'; $('#play').hidden = true; throw e }
 
