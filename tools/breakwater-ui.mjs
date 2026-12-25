@@ -1,6 +1,6 @@
 // Breakwater in a real browser, by touch: the lesson, a day's building, a whole run
 // through the menus, and a look at each season.
-// Usage: node tools/breakwater-ui.mjs [fingers|lesson|day|run|seas|ways|old|makers|learnt|pieces]
+// Usage: node tools/breakwater-ui.mjs [fingers|lesson|day|run|seas|ways|old|makers|learnt|combos|pieces]
 import { harness } from './harness.mjs'
 const h = await harness(); let fails = 0
 const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
@@ -10,7 +10,7 @@ const shooter = (p) => (n) => p.screenshot({ path: `.shots/bw-${n}.png` })
 const drag = async (p, a, b, up = true) => { await p.mouse.move(...a); await p.mouse.down(); for (let k = 1; k <= 8; k++) await p.mouse.move(a[0] + (b[0] - a[0]) * k / 8, a[1] + (b[1] - a[1]) * k / 8); if (up) await p.mouse.up() }
 // a spot on screen where this building may go, found the way a player would: by looking
 const spot = (p, id, min = 0) => p.evaluate(([id, min]) => { let best = null; for (let x = 12; x < 108; x += 3) for (let y = 12; y < 108; y += 3) { const b = __bw, h = b.gfx.landAt(x, y); if (h < min || b.H.cannot(b.R, b.S, id, x, y)) continue; const q = b.gfx.project(x, b.gfx.topAt(x, y), y), k = b.gfx.pick(q[0], q[1]); if (q[0] < 20 || q[0] > innerWidth - 20 || q[1] < 150 || q[1] > innerHeight - 270 || !k || Math.hypot(k[0] - x, k[1] - y) > 2) continue; const v = id === 'light' ? h : -Math.abs(h - 9.5); if (!best || v > best.v) best = { v, x, y, px: q[0], py: q[1] } } return best }, [id, min])
-const found = async (p, way = 0) => { await p.evaluate(() => { __bw.save.set('taught', true) }); await p.click('#play'); await p.locator('#pick-list .choice').nth(way).click(); await p.click('#pick-list .choice'); await p.waitForFunction(() => __bw.mode === 'dusk'); await p.waitForTimeout(900); for (const k of ['light', 'house', 'house']) { const s = await spot(p, k); await p.mouse.move(s.px + 25, s.py + 10); await p.mouse.down(); await p.mouse.move(s.px, s.py, { steps: 3 }); await p.mouse.up(); await p.waitForTimeout(250) } }
+const found = async (p, way = 0) => { await p.evaluate(() => { __bw.save.set('taught', true) }); await p.click('#play'); await p.locator('#pick-list .choice').nth(way).click(); await p.click('#pick-list .choice'); if (!await p.evaluate(() => __bw.R.deck.filter((c) => c.ch).length === 1)) check(false, 'a charm to begin with'); await p.waitForFunction(() => __bw.mode === 'dusk'); await p.waitForTimeout(900); for (const k of ['light', 'house', 'house']) { const s = await spot(p, k); await p.mouse.move(s.px + 25, s.py + 10); await p.mouse.down(); await p.mouse.move(s.px, s.py, { steps: 3 }); await p.mouse.up(); await p.waitForTimeout(250) } }
 
 async function fingers() { // whatever you touch is what you touch, at any zoom, turn or screen
   for (const vp of [V, { width: 412, height: 915 }, { width: 360, height: 780 }]) {
@@ -86,11 +86,23 @@ async function makers() { // the digging, damming and burning ones, met for the 
 async function learnt() { // the dawn after killing them all one way
   const p = await h.open('breakwater', V), shot = shooter(p); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p); await p.click('#go'); await ready(p); await p.evaluate(() => { const b = __bw; b.S.dead = { drown: 7, fall: 1 }; b.R.last = 'tide'; b.morning() }); await p.waitForTimeout(200); await shot('learnt'); check(await p.locator('text=saw them drown').count() > 0, 'the dawn says what the sea learnt')
 }
+async function combos() { // two gestures that belong together, by finger: seen, paid for, and saved
+  const p = await h.open('breakwater', V), shot = shooter(p); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p); await p.click('#go'); await ready(p); await p.evaluate(() => { const b = __bw; b.S.hand.splice(0, 5, ...[['frost'], ['quake'], ['ridge', 'echo'], ['gale', 'fire'], ['spark']].map(([id, ch], i) => ({ id, up: false, ch, i }))); b.S.energy = 3; b.select(-1) })
+  const at = await p.evaluate(() => { const b = __bw; let best = null; for (let x = 15; x < 105; x += 3) for (let y = 15; y < 105; y += 3) { const w = b.S.w[y * 120 + x], s = b.gfx.project(x, b.gfx.topAt(x, y), y); if (w < 0.5 || s[1] < 190 || s[1] > 390 || s[0] < 40 || s[0] > 320) continue; const v = -Math.abs(w - 1.5) - Math.hypot(s[0] - 180, s[1] - 300) * 0.01; if (!best || v > best.v) best = { v, s } } return best.s })
+  const tap = async (n) => { await p.locator('#hand .card').nth(n).click(); await p.mouse.move(at[0], at[1]); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up(); await p.waitForTimeout(80); await ready(p) }
+  await tap(0); check(await p.evaluate(() => __bw.left()) === 2, 'frost costs 1 flame'); await p.evaluate(() => __bw.gfx.quality(1)); await p.waitForTimeout(400); check(await p.locator('#hand .card.mate').count() >= 2, 'the hand shows what goes with ice'); await shot('mates'); await p.evaluate(() => __bw.gfx.quality(0.5))
+  await p.locator('#hand .card').nth(3).click(); await p.mouse.move(at[0], at[1]); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up(); await p.waitForFunction(() => !__bw.busy && __bw.plays.length === 2); await p.waitForTimeout(700); await shot('combo'); check(await p.evaluate(() => __bw.left()) === 2, 'lightning on the ice shatters it, and the flame comes back')
+  await p.click('#undo'); await ready(p); check(await p.evaluate(() => __bw.left()) === 2, 'undo takes both back'); check(/save 2/.test(await p.textContent('#go')), 'the button says what is saved')
+  await p.evaluate(() => __bw.gfx.quality(0.12)); await p.locator('#hand .card').nth(1).click(); await drag(p, [at[0] - 40, at[1]], [at[0] + 40, at[1]]); await p.waitForTimeout(80); await ready(p); const had = await p.evaluate(() => __bw.S.hand.filter((c) => !c.used && !c.touch).length); await p.click('#go'); await p.evaluate(() => { __bw.view = 1e9 }); await p.waitForFunction(() => __bw.S.turn >= 1 && __bw.mode === 'plan'); await ready(p)
+  const z = await p.evaluate(() => ({ n: __bw.S.hand.filter((c) => !c.touch).length, e: __bw.S.energy, echo: __bw.F.ready, bw: __bw.S.echo.length })); check(had === 3 && z.n === 6 && z.e >= 4, `3 kept and 3 drawn, 1 flame saved (${z.n} in hand, ${z.e} flame)`); check(z.bw === 1 && z.echo > 2, 'the echoed ridge happens again by itself')
+  await p.evaluate(() => __bw.gfx.quality(1)); await p.waitForTimeout(900); await shot('six')
+  await p.evaluate(() => { const S = __bw.S, b = S.builds[1]; S.script.push({ k: 'star', turn: S.turn, x: Math.round(b.x + 13), y: Math.round(b.y) }, { k: 'bolt', turn: S.turn + 1, x: Math.round(b.x), y: Math.round(b.y + 14) }); __bw.F = null; __bw.ask() }); await ready(p); await p.waitForTimeout(600); await shot('hours')
+}
 async function pieces() { // every gesture there is, cast by finger in the toy box
   const p = await h.open('breakwater', V), shot = shooter(p); await p.waitForTimeout(300); await p.evaluate(() => __bw.gfx.quality(0.12)); await p.click('#toy'); await ready(p); const ids = await p.evaluate(() => __bw.S.hand.map((c) => c.id)); let n = 0, bad = []
   for (const [i, id] of ids.entries()) { await p.evaluate((i) => __bw.select(i), i); await drag(p, [150, 290], [215, 320]); await p.waitForTimeout(60); await ready(p); const k = await p.evaluate(() => __bw.plays.map((q) => q.id)); if (k.length === 1 && k[0] === id) n++; else bad.push(id + ':' + k); if (id === 'flare') { await p.evaluate(() => { __bw.gfx.quality(1); __bw.view = 17 }); await p.waitForTimeout(500); await shot('piece-flare'); await p.evaluate(() => __bw.gfx.quality(0.12)) } while (await p.evaluate(() => __bw.plays.length)) { await p.click('#undo'); await ready(p) } }
   check(!bad.length, `all ${n} gestures work by finger ${bad.join(' ')}`)
 }
-const all = { pieces, makers, learnt, ways, old, fingers, lesson, day, run, seas }, one = all[process.argv[2]]
+const all = { combos, pieces, makers, learnt, ways, old, fingers, lesson, day, run, seas }, one = all[process.argv[2]]
 const broken = async () => { for (const c of h.browser.contexts()) for (const p of c.pages()) { const t = await p.evaluate(() => document.body.innerText.match(/Something broke.*/)?.[0]).catch(() => null); if (t) check(false, t) } }
 await Promise.all(one ? [one()] : Object.values(all).map((f) => f())); await broken(); await h.done(fails)
