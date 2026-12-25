@@ -1,6 +1,6 @@
 // Breakwater in a real browser, by touch: the lesson, a day's building, a whole run
 // through the menus, and a look at each season.
-// Usage: node tools/breakwater-ui.mjs [fingers|lesson|day|run|seas|ways|old]
+// Usage: node tools/breakwater-ui.mjs [fingers|lesson|day|run|seas|ways|old|makers|learnt]
 import { harness } from './harness.mjs'
 const h = await harness(); let fails = 0
 const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
@@ -75,6 +75,17 @@ async function old() { // a run saved before there were hands still opens
   const p = await h.open('breakwater', V); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p); await p.click('#go'); await ready(p); await p.evaluate(() => { const R = __bw.save.get('home'); delete R.way; delete R.isle.way; delete R.isle.vents; delete R.isle.gift; R.deck.push({ id: 'mend', up: false }, { id: 'ebb', up: false }); R.isle.hand = [{ id: 'ridge', up: false }, { id: 'mend', up: false }, { id: 'ebb', up: true }]; __bw.save.set('home', R) })
   await p.reload(); await p.waitForTimeout(400); await p.click('#resume'); await ready(p); check(await p.evaluate(() => __bw.R.way === 'tide' && __bw.R.deck.every((c) => c.id !== 'mend' && c.id !== 'ebb')), "yesterday's run goes on, as the Tidehand"); await p.click('#go'); await p.evaluate(() => { __bw.view = 1e9 }); await p.waitForFunction(() => __bw.S.turn >= 1 && __bw.mode !== 'play', null, { timeout: 20000 }); check(true, 'and plays its next turn')
 }
-const all = { ways, old, fingers, lesson, day, run, seas }, one = all[process.argv[2]]
+async function makers() { // the digging, damming and burning ones, met for the first time
+  await Promise.all([['delver', 0], ['mason', 1], ['ember', 2]].map(async ([k, way]) => {
+    const p = await h.open('breakwater', V), shot = shooter(p); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p, way); if (!way) { await p.evaluate(() => { __bw.R.night = 1; __bw.R.learn = { water: 2 }; __bw.dusk() }); await p.evaluate(() => __bw.gfx.quality(1)); await p.waitForTimeout(500); await shot('makers-dusk'); await p.evaluate(() => { __bw.gfx.quality(0.12); __bw.R.night = 0; __bw.R.learn = {}; __bw.dusk() }) } await p.click('#go'); await ready(p)
+    await p.evaluate((k) => { const b = __bw, S = b.S, h = S.builds[1]; const at = k === 'ember' ? [S.peak.x, S.peak.y] : [[h.x, 12], [107, h.y], [h.x, 107], [12, h.y]].sort((a, c) => Math.hypot(a[0] - h.x, a[1] - h.y) - Math.hypot(c[0] - h.x, c[1] - h.y))[0]; if (k === 'ember') for (let y = -5; y < 6; y++) for (let x = -5; x < 6; x++) if (x * x + y * y < 26) S.v[Math.round(h.y + y) * 120 + Math.round(h.x + x)] = 1; if (k === 'mason') for (let y = -8; y < 9; y++) for (let x = -8; x < 9; x++) if (x * x + y * y < 60) S.l[Math.round(S.peak.y + y) * 120 + Math.round(S.peak.x + x)] = 0.4; S.script = [{ k: 'spawn', kind: k, turn: S.turn, x: at[0], y: at[1] }]; b.F = null; b.ask() }, k)
+    await p.waitForFunction((k) => __bw.F && !__bw.busy && __bw.F.out.some((f) => f.u.some((u) => u[1] === k)), k, { timeout: 15000 }); check(await p.evaluate((k) => __bw.F.out.some((f) => f.u.some((u) => u[1] === k && u[8])), k), `${k}: shows what it is after`)
+    await p.evaluate((k) => { const o = __bw.F.out; let z = 0; o.forEach((f, i) => { if (f.u.some((u) => u[1] === k && u[8])) z = i }); __bw.view = Math.max(0, z - 2); __bw.gfx.quality(1) }, k); await p.waitForTimeout(600); await shot('maker-' + k)
+  }))
+}
+async function learnt() { // the dawn after killing them all one way
+  const p = await h.open('breakwater', V), shot = shooter(p); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p); await p.click('#go'); await ready(p); await p.evaluate(() => { const b = __bw; b.S.dead = { drown: 7, fall: 1 }; b.R.last = 'tide'; b.morning() }); await p.waitForTimeout(200); await shot('learnt'); check(await p.locator('text=saw them drown').count() > 0, 'the dawn says what the sea learnt')
+}
+const all = { makers, learnt, ways, old, fingers, lesson, day, run, seas }, one = all[process.argv[2]]
 const broken = async () => { for (const c of h.browser.contexts()) for (const p of c.pages()) { const t = await p.evaluate(() => document.body.innerText.match(/Something broke.*/)?.[0]).catch(() => null); if (t) check(false, t) } }
 await Promise.all(one ? [one()] : Object.values(all).map((f) => f())); await broken(); await h.done(fails)
