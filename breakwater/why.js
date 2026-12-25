@@ -19,7 +19,7 @@ const name = (o) => o.k === 'light' ? 'the light' : o.k === 'house' ? 'a roof' :
 const group = (l) => { const n = {}; for (const o of l) n[o.why] = (n[o.why] || 0) + 1; return Object.entries(n).sort((p, q) => q[1] - p[1]) }
 const causes = (l) => group(l).map(([w, n]) => `${icon(w)} ${group(l).length > 1 ? n + ' ' : ''}${by(w)}`).join(', ')
 const and = (l) => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]
-const RED = (t) => `<span style="color:#ff9aa6">${t}</span>`, GREEN = (t) => `<span style="color:#8ff0c0">${t}</span>`
+const RED = (t) => `<span class="bad">${t}</span>`, GREEN = (t) => `<span class="good">${t}</span>`
 // What one more gesture changed. `at` lists the things whose fate moved, to draw lines to.
 export function verdict(card, was, now) {
   const good = [], bad = [], at = [], ids = new Set([...Object.keys(was), ...Object.keys(now)]), kill = [], live = [], hurt = [], save = [], lose = []
@@ -35,7 +35,7 @@ export function verdict(card, was, now) {
   if (save.length) good.push('saves ' + and([...new Set(save.map(name))]))
   if (live.length) bad.push(`lets ${live.length} live`)
   if (lose.length) bad.push(`gets ${and([...new Set(lose.map((o) => `${name(o)} ${icon(o.why)} ${o.why === 'roof' ? 'hurt: a roof fell' : by(o.why)}`))])}`)
-  const c = `<b style="color:${card.color}">${card.name}</b> `
+  const c = `<b style="--c:${card.color}">${card.name}</b> `
   return { at, any: good.length + bad.length > 0, text: c + (good.length ? GREEN(and(good)) + (bad.length ? ', but ' + RED(and(bad)) : '') : bad.length ? RED(and(bad)) : 'hurts nothing this turn') + '.' }
 }
 // What still gets through, and why.
