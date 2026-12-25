@@ -1,6 +1,6 @@
 // Breakwater in a real browser, by touch: the lesson, a day's building, a whole run
 // through the menus, and a look at each season.
-// Usage: node tools/breakwater-ui.mjs [fingers|lesson|day|run|seas]
+// Usage: node tools/breakwater-ui.mjs [fingers|lesson|day|run|seas|ways|old]
 import { harness } from './harness.mjs'
 const h = await harness(); let fails = 0
 const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
@@ -10,7 +10,7 @@ const shooter = (p) => (n) => p.screenshot({ path: `.shots/bw-${n}.png` })
 const drag = async (p, a, b, up = true) => { await p.mouse.move(...a); await p.mouse.down(); for (let k = 1; k <= 8; k++) await p.mouse.move(a[0] + (b[0] - a[0]) * k / 8, a[1] + (b[1] - a[1]) * k / 8); if (up) await p.mouse.up() }
 // a spot on screen where this building may go, found the way a player would: by looking
 const spot = (p, id, min = 0) => p.evaluate(([id, min]) => { let best = null; for (let x = 12; x < 108; x += 3) for (let y = 12; y < 108; y += 3) { const b = __bw, h = b.gfx.landAt(x, y); if (h < min || b.H.cannot(b.R, b.S, id, x, y)) continue; const q = b.gfx.project(x, b.gfx.topAt(x, y), y), k = b.gfx.pick(q[0], q[1]); if (q[0] < 20 || q[0] > innerWidth - 20 || q[1] < 150 || q[1] > innerHeight - 270 || !k || Math.hypot(k[0] - x, k[1] - y) > 2) continue; const v = id === 'light' ? h : -Math.abs(h - 9.5); if (!best || v > best.v) best = { v, x, y, px: q[0], py: q[1] } } return best }, [id, min])
-const found = async (p) => { await p.evaluate(() => { __bw.save.set('taught', true) }); await p.click('#play'); await p.click('#pick-list .choice'); await p.waitForFunction(() => __bw.mode === 'dusk'); await p.waitForTimeout(900); for (const k of ['light', 'house', 'house']) { const s = await spot(p, k); await p.mouse.move(s.px + 25, s.py + 10); await p.mouse.down(); await p.mouse.move(s.px, s.py, { steps: 3 }); await p.mouse.up(); await p.waitForTimeout(250) } }
+const found = async (p, way = 0) => { await p.evaluate(() => { __bw.save.set('taught', true) }); await p.click('#play'); await p.locator('#pick-list .choice').nth(way).click(); await p.click('#pick-list .choice'); await p.waitForFunction(() => __bw.mode === 'dusk'); await p.waitForTimeout(900); for (const k of ['light', 'house', 'house']) { const s = await spot(p, k); await p.mouse.move(s.px + 25, s.py + 10); await p.mouse.down(); await p.mouse.move(s.px, s.py, { steps: 3 }); await p.mouse.up(); await p.waitForTimeout(250) } }
 
 async function fingers() { // whatever you touch is what you touch, at any zoom, turn or screen
   for (const vp of [V, { width: 412, height: 915 }, { width: 360, height: 780 }]) {
@@ -31,7 +31,7 @@ async function lesson() {
   await drag(p, ...w, false); await p.waitForTimeout(200); await shot('stroke'); await p.mouse.up(); await ready(p); await p.waitForTimeout(900); await shot('raised')
   check(await p.evaluate(() => __bw.plays.length === 1 && !Object.values(__bw.F.omen).includes(-1)), 'one wall, drawn by finger where a player would draw it, saves the roof')
   const want = await p.evaluate(() => JSON.stringify([__bw.F.S.builds, __bw.F.S.things])); await p.click('#go'); await p.evaluate(() => { __bw.speed = 12 }); await p.waitForFunction(() => __bw.mode === 'menu', null, { timeout: 40000 })
-  check(want === await p.evaluate(() => JSON.stringify([__bw.S.builds, __bw.S.things])), 'the turn ended exactly as foreseen'); await p.click('#pick-list .choice'); await p.waitForTimeout(200); check(await p.evaluate(() => __bw.R?.stage === 'dusk' && __bw.R.night === 0), 'then the real island begins')
+  check(want === await p.evaluate(() => JSON.stringify([__bw.S.builds, __bw.S.things])), 'the turn ended exactly as foreseen'); await p.click('#pick-list .choice'); await p.waitForTimeout(200); await shot('hands'); await p.click('#pick-list .choice'); check(await p.evaluate(() => __bw.R?.stage === 'dusk' && __bw.R.night === 0 && __bw.R.way === 'tide'), 'then you choose a hand, and the real island begins')
 }
 async function day() {
   const p = await h.open('breakwater', V), shot = shooter(p); await found(p); check(await p.evaluate(() => __bw.S.builds.length === 3 && !__bw.R.free.house), 'a light and two roofs, placed by finger'); await shot('dusk')
@@ -60,6 +60,21 @@ async function seas() {
     await p.evaluate(() => { const b = __bw; b.S = b.S; b.speed = 1; for (const q of b.S.builds) q.hp = q.max; b.dusk() })
   }
 }
-const all = { fingers, lesson, day, run, seas }, one = all[process.argv[2]]
+async function ways() { // each hand: its colours at dusk, its touch by finger, its vow
+  await Promise.all(['tide', 'cinder', 'green'].map(async (way, i) => {
+    const p = await h.open('breakwater', V), shot = shooter(p); await found(p, i); await p.evaluate(() => { __bw.R.oil = 40; __bw.tool(null) }); await p.waitForTimeout(300); await shot('way-' + way); await p.click('#bag'); await p.waitForTimeout(100); if (!i) await shot('bag'); await p.click('#pick-list .choice'); const work = ['well', 'levee', 'plant'][i]
+    await p.click(`[data-b=${work}]`); const s = await spot(p, work, 5); await p.mouse.move(s.px, s.py); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(150); check(await p.evaluate(() => __bw.R.oil < 40), `${way}: groundwork (${work}) by finger`)
+    await p.evaluate(() => __bw.gfx.quality(0.12)); await p.click('#go'); await ready(p); const n = await p.locator('#touch button').count(), before = await p.evaluate(() => [__bw.F.S.v.reduce((a, b) => a + b, 0), __bw.F.S.l.reduce((a, b) => a + b, 0), __bw.F.S.w.reduce((a, b) => a + b, 0)]); await p.locator('#touch button').first().click()
+    if (i) { const q = await p.evaluate((way) => { const b = __bw, S = b.S; let best = null; for (let x = 15; x < 105; x += 3) for (let y = 15; y < 105; y += 3) { if (S.w[y * 120 + x] > 0.1) continue; const v = way === 'green' ? S.v[y * 120 + x] - S.v[y * 120 + x + 4] : -Math.abs(Math.hypot(x - S.peak.x, y - S.peak.y) - 16), s = b.gfx.project(x, b.gfx.topAt(x, y), y); if (s[1] < 160 || s[1] > 400 || s[0] < 20 || s[0] > 340) continue; if (!best || v > best.v) best = { v, s } } return best.s }, way); await p.mouse.move(q[0], q[1]); await p.mouse.down(); await p.waitForTimeout(80); await p.mouse.up() }
+    await p.waitForTimeout(150); await ready(p); const after = await p.evaluate(() => [__bw.F.S.v.reduce((a, b) => a + b, 0), __bw.F.S.l.reduce((a, b) => a + b, 0), __bw.F.S.w.reduce((a, b) => a + b, 0), __bw.plays.length]); check(after[3] === 1 && n === (i ? 1 : 2) && [after[2] - before[2] > 500, true, after[0] - before[0] > 8][i], `${way}: its touch works, for free`)
+    check(await p.evaluate(() => [...document.querySelectorAll('#touch button')].every((b) => b.disabled)), `${way}: once a turn`); await p.evaluate(() => { __bw.gfx.quality(1) }); await p.waitForTimeout(300); await p.evaluate(() => { __bw.view = __bw.F.end - 4 }); await p.waitForTimeout(500); await shot('touch-' + way)
+    await p.evaluate(() => { const b = __bw; b.R.last = 'crab'; b.R.night = 2; for (const q of b.S.builds) q.hp = q.max; b.morning() }); await p.waitForTimeout(150); if (i === 1) await shot('vow'); const v = await p.evaluate(() => __bw.R.pend.vows.length); await p.click('#pick-list .choice'); check(v === 2 && await p.evaluate(() => __bw.R.relics.length === 1 && __bw.R.stage === 'prize'), `${way}: a vow after the first boss`)
+  }))
+}
+async function old() { // a run saved before there were hands still opens
+  const p = await h.open('breakwater', V); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p); await p.click('#go'); await ready(p); await p.evaluate(() => { const R = __bw.save.get('home'); delete R.way; delete R.isle.way; delete R.isle.vents; delete R.isle.gift; R.deck.push({ id: 'mend', up: false }, { id: 'ebb', up: false }); R.isle.hand = [{ id: 'ridge', up: false }, { id: 'mend', up: false }, { id: 'ebb', up: true }]; __bw.save.set('home', R) })
+  await p.reload(); await p.waitForTimeout(400); await p.click('#resume'); await ready(p); check(await p.evaluate(() => __bw.R.way === 'tide' && __bw.R.deck.every((c) => c.id !== 'mend' && c.id !== 'ebb')), "yesterday's run goes on, as the Tidehand"); await p.click('#go'); await p.evaluate(() => { __bw.view = 1e9 }); await p.waitForFunction(() => __bw.S.turn >= 1 && __bw.mode !== 'play', null, { timeout: 20000 }); check(true, 'and plays its next turn')
+}
+const all = { ways, old, fingers, lesson, day, run, seas }, one = all[process.argv[2]]
 const broken = async () => { for (const c of h.browser.contexts()) for (const p of c.pages()) { const t = await p.evaluate(() => document.body.innerText.match(/Something broke.*/)?.[0]).catch(() => null); if (t) check(false, t) } }
 await Promise.all(one ? [one()] : Object.values(all).map((f) => f())); await broken(); await h.done(fails)

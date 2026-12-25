@@ -6,7 +6,7 @@ export const GAMES = [
     "bg": "#0b1a30",
     "color": "#6fd0ff",
     "orientation": "portrait",
-    "blurb": "One island, nine nights, a rising sea. Every wall, spring and lava flow stays. Build by day, see the future, survive the night.",
+    "blurb": "One island, nine nights, a rising sea. Drown them, burn them or let the forest have them. Everything you do to the ground stays, and you see the future first.",
     "tags": "3D · tactics roguelike · see the future"
   },
   {
