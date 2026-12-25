@@ -27,7 +27,7 @@ body { background: #0b1a30; }
 #cast div.now { border-color: #ffd98a; background: #0a182cd0; } #cast div.gone { opacity: .35; }
 #light { font-size: 13px; margin-top: 6px; }
 #bot { pointer-events: auto; padding: 0 8px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 7px; background: linear-gradient(transparent, #071224d8 45%); touch-action: none; }
-#tip { min-height: 34px; text-align: center; font-size: 13px; font-weight: 500; line-height: 1.3; padding: 0 14px; display: flex; align-items: flex-end; justify-content: center; } #tip > span:not([style]) { background: #0b1628cc; border-radius: 10px; padding: 4px 10px; }
+#tip { min-height: 34px; text-align: center; font-size: 13px; font-weight: 500; line-height: 1.3; padding: 0 14px; display: flex; align-items: flex-end; justify-content: center; } #tip > span:not([style]):not(:empty) { background: #0b1628cc; border-radius: 10px; padding: 4px 10px; }
 #tip b { color: #ffd98a; }
 #time { display: flex; align-items: center; gap: 8px; }
 #scrub { position: relative; flex: 1; height: 36px; border-radius: 18px; background: #ffffff1c; overflow: hidden; border: 1.5px solid #bfa6ff60; }
