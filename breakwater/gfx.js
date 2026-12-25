@@ -37,7 +37,7 @@ const SH = {
     void main(){p=a;float h=texture(H,uv(a)).x;wp=vec3(a.x-HF,h*HY,a.y-HF);gl_Position=VP*vec4(wp,1.);}`,
   HEAD + LIT + `in vec2 p;in vec3 wp;out vec4 o;uniform sampler2D H,L,A,B,Z,K,FT;uniform vec3 pal[11];uniform vec3 sun,eye;uniform float t,sea,tide,wild;uniform int bio;
     void main(){vec2 u=uv(p);vec4 h=texture(H,u),a=texture(A,u),b=texture(B,u);
-      vec2 pc=texture(FT,uv(p)).xy;vec4 hc=texture(H,uv(pc)),bc=texture(B,uv(pc));float fr=fract(sin(dot(floor(pc*8.),vec2(12.98,78.23)))*43758.5);vec3 l=texture(L,u).rgb;
+      vec2 pc=texture(FT,uv(p)).xy;vec4 hc=texture(H,uv(pc)),bc=texture(B,uv(pc));float fr=fract(sin(dot(floor(pc*8.),vec2(12.98,78.23)))*43758.5);vec3 l=texture(L,u).rgb;l.rg=mix(l.rg,texture(L,uv(pc)).rg,.8);
       vec3 z=texture(Z,pc*.043).rgb,z2=texture(Z,pc*.19).rgb;vec3 n=normalize(vec3(hc.z*HY*1.15,1.,hc.w*HY*1.15));float sl=length(hc.zw),e=mix(h.x,hc.x,.75)-sea+(z.r-.5)*1.1;
       vec3 c=mix(pal[0]*(.92+.16*z2.b),mix(pal[1],pal[2],smoothstep(.35,.65,z.g)),smoothstep(.35,1.,e)*(bio==2?1.:smoothstep(-.1,.45,bc.r+.3-e*.03)));
       if(bio==0)c=mix(c,vec3(.93,.95,.97),smoothstep(9.6,11.2,e)*smoothstep(1.7,.9,sl)*.85);
@@ -76,7 +76,7 @@ const SH = {
   beam: [HEAD + `layout(location=0) in vec3 a;uniform mat4 VP;uniform vec4 pos;out float k;void main(){float cy=cos(pos.w),sy=sin(pos.w);vec3 p=vec3(a.x*cy+a.z*sy,a.y,a.z*cy-a.x*sy)+pos.xyz;k=1.-a.z/34.;gl_Position=VP*vec4(p,1.);}`,
   HEAD + `in float k;out vec4 o;uniform float s;void main(){o=vec4(vec3(1.,.86,.55)*k*k*s,0.);}`],
   blur: [QUAD, HEAD + `in vec2 q;out vec4 o;uniform sampler2D T;uniform vec2 d;uniform float br;void main(){vec3 c=vec3(0);float w=0.;for(int i=-5;i<=5;i++){float k=exp(-float(i*i)*.09);vec3 s=texture(T,q+d*float(i)).rgb;c+=s*k;w+=k;}c/=w;o=vec4(c,1.);}`],
-  post: [QUAD, HEAD + `in vec2 q;out vec4 o;uniform sampler2D T,U;uniform float fore,fc,t,flash;void main(){vec3 a=texture(T,q).rgb,b=texture(U,q).rgb;float f=smoothstep(.2,.5,abs(q.y-fc));vec3 c=mix(a,b,f*.85);c+=max(vec3(0),b-.62)*.75;c=c*c*(3.-2.*c)*.35+c*.65;
+  post: [QUAD, HEAD + `in vec2 q;out vec4 o;uniform sampler2D T,U;uniform float fore,t,flash;void main(){vec3 a=texture(T,q).rgb,b=texture(U,q).rgb;vec3 c=a;c+=max(vec3(0),b-.62)*.75;c=c*c*(3.-2.*c)*.35+c*.65;
       if(fore>0.){float g=dot(c,vec3(.3,.55,.15));vec3 v=mix(vec3(.1,.07,.26),vec3(.86,.84,1.06),g);c=mix(c,mix(c,v,.62),fore);}
       float vg=length((q-.5)*vec2(.9,1.05));c*=1.-.5*smoothstep(.35,.85,vg);c+=flash;o=vec4(c,1.);}`],
 }
@@ -128,9 +128,10 @@ export function makeGfx(canvas) {
   const MOD = {}; for (const [k, v] of Object.entries(models())) if (k !== 'tree') MOD[k] = { v: vao([[new Float32Array(outlined(v)), [[0, 3], [1, 3], [2, 4], [3, 4], [4, 3]]]]), n: v.length / 14 }
   const tv = models().tree, ti = []; for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) { const h = Math.abs(Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1; if (h < 0.15) ti.push(x + (h * 50 % 1) - 0.5, y + (h * 90 % 1) - 0.5, h * 5 % 1, h * 700 % 6.28) }
   const trees = vao([[new Float32Array(tv), [[0, 3], [1, 3], [2, 4], [3, 4]]], [new Float32Array(ti), [[4, 4, 1]]]]), PMAX = 1400, pd = new Float32Array(PMAX * 8), dots = vao([[pd, [[0, 4], [1, 4]], gl.DYNAMIC_DRAW]]), beam = vao([[new Float32Array([0, 0, 0, -3.4, 0, 34, 3.4, 0, 34, 0, 0, 0, 0, -2, 34, 0, 2, 34]), [[0, 3]]]]), none = gl.createVertexArray()
-  let W = 0, Hh = 0, ms = null, res = null, tS = null, fS = null, tU = [], fU = [], scale = 1.5, qual = 1
+  let W = 0, Hh = 0, ms = null, res = null, tS = null, fS = null, tU = [], fU = [], qual = 1
   function size() {
-    const w = Math.max(2, Math.round(innerWidth * Math.min(devicePixelRatio || 1, scale) * qual)), h = Math.max(2, Math.round(innerHeight * Math.min(devicePixelRatio || 1, scale) * qual)); if (w === W && h === Hh) return; W = canvas.width = w; Hh = canvas.height = h
+    const dens = Math.max(1, Math.min(Math.max(devicePixelRatio || 1, 1.4), 2.5, Math.sqrt(4.4e6 / (innerWidth * innerHeight)))) // sharp, within what a GPU can fill
+    const w = Math.max(2, Math.round(innerWidth * dens * qual)), h = Math.max(2, Math.round(innerHeight * dens * qual)); if (w === W && h === Hh) return; W = canvas.width = w; Hh = canvas.height = h
     for (const t of [tS, ...tU]) t && gl.deleteTexture(t); for (const f of [fS, ...fU, ms]) f && gl.deleteFramebuffer(f); if (res) res.forEach((r) => gl.deleteRenderbuffer(r))
     tS = tex(W, Hh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); fS = fbo(tS); tU = [0, 1].map(() => tex(W >> 2 || 1, Hh >> 2 || 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE)); fU = tU.map(fbo); ms = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, ms); const n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)); res = [gl.RGBA8, gl.DEPTH_COMPONENT24].map((f, i) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, f, W, Hh); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r); return r })
   }
@@ -158,7 +159,7 @@ export function makeGfx(canvas) {
   // two simulation frames, blended here once, instead of in every shader
   function load(a, b, k) { const p = a.A, q = b.A, r = a.B, s = b.B; for (let i = 0; i < M; i++) vC[i] = a.C[i] + (b.C[i] - a.C[i]) * k; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.bindTexture(gl.TEXTURE_2D, tC); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RED, gl.UNSIGNED_BYTE, vC); for (let i = 0; i < vA.length; i++) vA[i] = p[i] + (q[i] - p[i]) * k; for (let i = 0; i < vB.length; i++) vB[i] = r[i] + (s[i] - r[i]) * k; gl.bindTexture(gl.TEXTURE_2D, tA); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, vA); gl.bindTexture(gl.TEXTURE_2D, tB); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, vB) }
   const sunv = norm([-0.62, 0.72, 0.42])
-  const FR = 1024, tF = tex(FR, FR, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST), fF = fbo(tF); gl.bindTexture(gl.TEXTURE_2D, tF); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.viewport(0, 0, FR, FR); gl.useProgram(prog.facet.p); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3)
+  const FR = 2048, tF = tex(FR, FR, gl.RG16F, gl.RG, gl.HALF_FLOAT, gl.NEAREST), fF = fbo(tF); gl.bindTexture(gl.TEXTURE_2D, tF); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.viewport(0, 0, FR, FR); gl.useProgram(prog.facet.p); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3)
   const lamps = new Float32Array(20); let U = null; const use = (k) => { U = prog[k].u; gl.useProgram(prog[k].p) }, T2 = (n, name, t) => { if (!U[name]) return; gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U[name], n) }, f1 = (n, v) => U[n] && gl.uniform1f(U[n], v)
   function draw(o) { // { t, act, ents, parts, sea, fore, night, flash, beams, focus }
     size(); look(); lamps.fill(0); (o.lamps || []).slice(0, 5).forEach((l, i) => lamps.set([l[0] - HALF, l[1] * HY, l[2] - HALF, l[3]], i * 4)); const pal = new Float32Array(PAL[o.act].flat()), common = () => { if (U.VP) gl.uniformMatrix4fv(U.VP, false, VP); if (U.pal) gl.uniform3fv(U.pal, pal); if (U.sun) gl.uniform3fv(U.sun, sunv); if (U.eye) gl.uniform3fv(U.eye, eye); f1('t', o.t); f1('night', o.night || 0); f1('haze', 1); if (U.lamp) gl.uniform4fv(U.lamp, lamps); T2(0, 'H', tH); T2(1, 'L', tL); T2(2, 'A', tA); T2(3, 'B', tB); T2(4, 'Z', tZ); T2(5, 'K', tC); T2(6, 'FT', tF) }
@@ -174,7 +175,7 @@ export function makeGfx(canvas) {
     gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fS); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); gl.bindVertexArray(none)
     gl.viewport(0, 0, W >> 2 || 1, Hh >> 2 || 1); use('blur'); gl.bindFramebuffer(gl.FRAMEBUFFER, fU[0]); T2(0, 'T', tS); gl.uniform2f(U.d, 1.6 / (W >> 1), 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, fU[1]); T2(0, 'T', tU[0]); gl.uniform2f(U.d, 0, 1.6 / (Hh >> 1)); gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, Hh); use('post'); T2(0, 'T', tS); T2(1, 'U', tU[1]); f1('fore', o.fore || 0); f1('fc', 1 - cam.cy); f1('t', o.t); f1('flash', o.flash || 0); gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, Hh); use('post'); T2(0, 'T', tS); T2(1, 'U', tU[1]); f1('fore', o.fore || 0); f1('t', o.t); f1('flash', o.flash || 0); gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   return { models: MOD, cam, fit, load, draw, project, pick, topAt, landAt, vA, vB, hex, PAL, quality(q) { qual = q }, get qual() { return qual }, gl }
 }
