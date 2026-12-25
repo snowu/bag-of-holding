@@ -18,11 +18,15 @@
 #hist { display: flex; align-items: flex-end; gap: 3px; height: 74px; width: min(320px, 86vw); border-bottom: 1px solid #ffffff40; }
 #hist i { flex: 1; background: #ffb45c; border-radius: 3px 3px 0 0; min-height: 1px; }
 #hist i.p { background: #8ff0c0; }
-.strip { display: block; width: 100%; height: 18px; margin: 5px 0 3px; }
-.hear { float: right; clear: right; font: 600 12px system-ui; color: #ffe6b0; border: 1px solid #ffe6b060; border-radius: 99px; padding: 4px 10px; margin: 3px 0 0 8px; }
-.choice b { overflow-wrap: anywhere; }
-#map p { font-size: 14px; }
-#map-kit { line-height: 1.6; }
+.strip { display: block; width: min(260px, 74vw); margin: 8px auto; }
+.choice hr { border: 0; border-top: 1px solid #ffffff22; margin: 8px 0; }
+.choice u { text-decoration: none; font-weight: 800; color: #ffd76a; }
+.choice i { font-style: normal; color: #ff9ab4; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
+.pair .choice { font-size: 13px; padding: 12px; align-self: stretch; display: block; }
+.night { display: inline-flex; gap: 6px; margin-bottom: 8px; } .night i { width: 20px; height: 20px; border-radius: 50%; background: #ffffff18; font: 700 12px/20px system-ui; text-align: center; color: #ffe6b0; } .night i.won { background: #8ff0c0; } .night i.here { outline: 2px solid #ffd76a; }
+#hold { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 62px; z-index: 5; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #0006; color: #fff; font-size: 16px; } #hold[hidden] { display: none; }
+#pause-kit { font-size: 13px; line-height: 1.5; text-align: left; max-width: 340px; } #pause-kit b { color: #ffd76a; }
 #hist[hidden] { display: none; }
 #pick { justify-content: safe center; }
 #pick.peek { justify-content: flex-end; background: linear-gradient(transparent 38%, #120a19e8 58%); backdrop-filter: none; padding-bottom: 40px; }
@@ -34,9 +38,10 @@
 <canvas id="c"></canvas>
 <a class="home" href="../" aria-label="All games">⌂</a>
 <button class="mute" id="mute" aria-label="Sound">🔊</button>
+<button id="hold" aria-label="Pause" hidden>❚❚</button>
 <div class="overlay" id="title">
   <h1>Parry</h1>
-  <p>Every duel is a song. Parry theirs, steal the best of it, and play it back at the next one.</p>
+  <p>Build a beat out of the gaps between their blows. It keeps playing. It keeps cutting. They will try to break it.</p>
   <p class="sub" id="best"></p>
   <button class="btn" id="resume" hidden>Continue</button>
   <button class="btn" id="play">Take the stage</button>
@@ -44,18 +49,18 @@
   <div class="row"><button class="btn ghost" id="how" style="min-width:140px">How to play</button><button class="btn ghost" id="cal" style="min-width:140px">Fix my timing</button></div>
   <button class="btn ghost" id="install" hidden>Install app</button>
 </div>
-<div class="overlay tall" id="map" hidden><h2 id="map-title"></h2><p id="map-text"></p><p id="map-state"></p><div id="map-host"></div><p class="sub" id="map-kit"></p></div>
 <div class="overlay" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div class="choices" id="pick-list"></div><div id="hist" hidden></div><p class="sub" id="hist-text"></p></div>
-<div class="overlay" id="pause" hidden><h2>Fermata</h2><p>The band is holding the note. You will get a count-in, and the round starts over. If you leave, the night waits for you at the door of this duel.</p><button class="btn" id="unpause">Play on</button><button class="btn ghost" id="quit">Leave the stage</button></div>
+<div class="overlay" id="pause" hidden><h2>Fermata</h2><p>The band is holding the note. You get a count-in. If you leave, the night waits at the door of this duel.</p><p id="pause-kit"></p><button class="btn" id="unpause">Play on</button><button class="btn ghost" id="quit">Leave the stage</button></div>
 <div class="overlay" id="calib" hidden><h2>Fix my timing</h2><p>Tap the circle along with the clicks. Eight taps is enough. Use the headphones you will play with: Bluetooth lags.</p><button id="tap">Tap</button><p id="cal-text"></p><button class="btn" id="cal-done">Done</button></div>
 <div class="overlay tall" id="help" hidden>
-  <h2>Every duel is a song</h2>
+  <h2>Build a beat, defend it</h2>
   <div class="choices">
-    <div class="choice"><b>1 · Listen</b>The hand sweeps the ring while they play. Amber circles are your left thumb, blue diamonds your right.</div>
-    <div class="choice"><b>2 · Parry</b>The same phrase comes at you. Tap each side on its beat. Tapping at nothing lets the next blow through, so mashing gets you cut to ribbons.</div>
-    <div class="choice"><b>3 · Choose, then cut</b>Clean parries give you breath. Spend it on your own rhythm, or save it for a riff. Red steps are guarded.</div>
-    <div class="choice"><b>Steal their songs</b>Answer a phrase flawlessly, half of it perfect, and you can keep it as a riff. Each one keeps the manners of whoever wrote it.</div>
-    <div class="choice"><b>Tap along</b>When the ring says <i style="float:none">Again</i>, you know the tune. Play it with them. Miss no more than one note and the blows never come.</div>
+    <div class="choice"><b>Parry</b>Blows slide down the lane. Tap that side as they cross the line. Dashed ones are feints: leave them. Long ones: hold.</div>
+    <div class="choice"><b>Fill the gaps</b>Parries give breath. Spend it by tapping an empty gap on the beat: that leaves a note, and it plays there by itself in every bar from now on. Each time it sounds, it cuts them.</div>
+    <div class="choice"><b>Where matters</b>Notes that touch each other hit harder. Green ×2 gaps hit twice as hard. Red gaps are guarded, and the guard moves to wherever you hurt most. A full loop forgets its oldest note, the one with the dashed edge.</div>
+    <div class="choice"><b>Defend it</b>A blow with a gold ring is aimed at one of your notes. Miss and the note breaks. A perfect parry makes it stronger.</div>
+    <div class="choice"><b>Play along</b>Tap your own note as it sounds and it hits twice. Fill the meter and tap SOLO: they stop, and you play your loop by hand for triple.</div>
+    <div class="choice"><b>No mashing</b>Tapping a guarded gap, or a gap without breath, lets the next blow through. Take too long and they lose patience: misses cost 2.</div>
   </div>
   <button class="btn" id="help-close">Got it</button>
 </div>

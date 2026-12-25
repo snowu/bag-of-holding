@@ -2,7 +2,7 @@
   "id": "/carry-on/parry/",
   "name": "Parry",
   "short_name": "Parry",
-  "description": "Every duel is a song. Parry theirs, steal the best of it, and play it back at the next one. One night, three acts, three endings.",
+  "description": "Build a beat out of the gaps between their blows. It keeps playing, it keeps cutting, and they will try to break it. Nine duels a night.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
