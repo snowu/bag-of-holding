@@ -141,7 +141,7 @@ export function makeGfx(canvas) {
   const topAt = (x, y) => { const i = Math.max(0, Math.min(N - 1, Math.round(y))) * N + Math.max(0, Math.min(N - 1, Math.round(x))), o = i * 4; return Math.max(vA[o] + vA[o + 2] + vA[o + 3], vA[o + 1]) }
   const landAt = (x, y) => { const i = Math.max(0, Math.min(N - 1, Math.round(y))) * N + Math.max(0, Math.min(N - 1, Math.round(x))), o = i * 4; return vA[o] + vA[o + 2] + vA[o + 3] }
   function pick(px, py) { // march the finger's ray down to whatever it touches
-    if (!F3) return null; const nx = px / innerWidth * 2 - 1, ny = 1 - py / innerHeight * 2 - (cam.cy - 0.5) * -2 * -1, d = norm([0, 1, 2].map((i) => F3.f[i] + F3.r[i] * nx * F3.a / F3.fv + F3.u[i] * ny / F3.fv))
+    if (!F3) return null; const nx = px / innerWidth * 2 - 1, ny = 1 - py / innerHeight * 2 + (cam.cy - 0.5) * 2, d = norm([0, 1, 2].map((i) => F3.f[i] + F3.r[i] * nx * F3.a / F3.fv + F3.u[i] * ny / F3.fv))
     for (let t = 20, s = 0.6; t < 620; t += s) { const x = eye[0] + d[0] * t + HALF, y = eye[2] + d[2] * t + HALF, h = (eye[1] + d[1] * t) / HY; if (x < 0 || y < 0 || x > N - 1 || y > N - 1) { if (h < -2) return null; continue } if (h <= topAt(x, y)) return [x, y] } return null
   }
   // two simulation frames, blended here once, instead of in every shader
