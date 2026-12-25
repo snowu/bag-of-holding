@@ -242,24 +242,37 @@ export function keepPicture(cv) { cv.addEventListener('webglcontextlost', (e) =>
 // ---------- offline + install ----------
 // Every page registers the same root service worker, which precaches the
 // whole arcade: installing (or just opening) any game saves all of them.
-export function offline(root = '../', { always = false } = {}) {
+//
+// The worker serves cache-first, so a page opened right after a deploy is the old one,
+// and an installed app can sit in the background for days without ever being opened anew.
+// So: look for an update on opening, on every return to the app and every half hour.
+// A page nobody has touched yet just reloads. After that the player is asked, at a
+// moment safe() allows: by default whenever a page of words is open over the game.
+// The launcher passes always: it has nothing in progress to lose.
+export function offline(root = '../', { always = false, safe = () => [...document.querySelectorAll('.overlay')].some((o) => o.offsetParent !== null || getComputedStyle(o).display !== 'none') } = {}) {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return
-  // The worker serves cache-first, so a page opened right after a deploy is
-  // the old one. When the new worker takes over shortly after opening, reload
-  // once so the update shows now instead of on the next launch. Later than
-  // that we leave a game in progress alone; the next open gets the update.
-  // The launcher passes always: it has nothing in progress to lose.
-  const hadController = !!navigator.serviceWorker.controller
-  const opened = performance.now()
-  let reloaded = false
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController && !reloaded && (always || performance.now() - opened < 15000)) { reloaded = true; location.reload() }
+  const sw = navigator.serviceWorker, opened = performance.now()
+  let had = !!sw.controller, touched = false, fresh = false, later = false, going = false, reg = null, looked = Date.now(), slip = null
+  const go = () => { if (!going) { going = true; location.reload() } }
+  const look = (gap) => { if (reg && Date.now() - looked >= gap) { looked = Date.now(); reg.update().catch(() => {}) } }
+  const draw = () => {
+    const on = fresh && !later && safe()
+    if (on && !slip) {
+      slip = document.createElement('div'); slip.className = 'fresh'; slip.setAttribute('role', 'status')
+      slip.innerHTML = '<span><b>A new version is ready.</b> Your game is saved.</span><button data-yes>Update</button><button data-no aria-label="Not now">✕</button>'
+      slip.querySelector('[data-yes]').onclick = go; slip.querySelector('[data-no]').onclick = () => { later = true; draw() }
+      document.body.append(slip)
+    } else if (!on && slip) { slip.remove(); slip = null }
+  }
+  addEventListener('pointerdown', () => { touched = true }, { capture: true, once: true }); addEventListener('keydown', () => { touched = true }, { capture: true, once: true })
+  sw.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return } // the very first save, not an update
+    if (always || (!touched && performance.now() - opened < 15000)) return go()
+    if (!fresh) { fresh = true; setInterval(draw, 700) } later = false; draw()
   })
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register(root + 'sw.js', { scope: root, updateViaCache: 'none' })
-      .then((reg) => reg.update())
-      .catch(() => {})
-  })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (Date.now() - looked > 6e4) later = false; look(6e4) } })
+  setInterval(() => look(0), 18e5)
+  addEventListener('load', () => { sw.register(root + 'sw.js', { scope: root, updateViaCache: 'none' }).then((r) => { reg = r; return r.update() }).catch(() => {}) })
 }
 
 let deferred = null, always = null
