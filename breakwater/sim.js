@@ -2,7 +2,7 @@
 // plus whatever is walking on it. simulate() runs one whole turn and returns every
 // frame of it. The game shows those frames as foresight and then plays the very
 // same frames back, so the future you were shown is the one you get.
-import { CARDS } from './cards.js'
+import { CARDS, CHARGE } from './cards.js'
 export const N = 120, M = N * N, DT = 1 / 30, PRE = 14, MAIN = 192, KEY = 4, SEA = 4
 export const LAYERS = ['g', 'w', 'l', 'c', 'v', 'f', 'r', 'fx', 'fy'] // r: how much of the ground is rock
 export const DRY = 1.1 // flow (depth × speed) that turns a wheel
@@ -13,13 +13,14 @@ const hash = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.im
 // ford: how deep it can stand. mass: how hard it is to sweep away. climb: slope per
 // cell it walks without digging. dig: ground it claws away per second when stuck.
 export const FOES = {
-  wader: { name: 'Wader', hp: 2, speed: 3.7, ford: 1.3, mass: 1, climb: 1.2, dig: 1.5, size: 1, color: '#7fd6c2', text: 'Walks out of the sea at the nearest roof. Sweeps away easily, and drowns out of its depth.' },
+  wader: { name: 'Wader', hp: 1, speed: 3.7, ford: 1.3, mass: 1, climb: 1.2, dig: 1.5, size: 1, color: '#7fd6c2', text: 'Walks out of the sea at the nearest roof. Sweeps away easily, and drowns out of its depth.' },
+  skitter: { name: 'Skitter', hp: 1, speed: 4.4, ford: 0.9, mass: 0.6, climb: 1.4, dig: 0.8, size: 0.6, color: '#f2b8d8', text: 'Tiny, and never alone. One good hit clears a crowd of them.' },
   stilt: { name: 'Stilt', hp: 2, speed: 3, ford: 4.6, mass: 1.6, climb: 2.4, dig: 1, size: 1.5, color: '#c9b6ff', text: 'Long legs. Deep water means nothing to it, but it falls badly.' },
-  shell: { name: 'Shellback', hp: 5, speed: 2.3, ford: 2.4, mass: 6, climb: 1, dig: 3.2, size: 1.7, color: '#ffb27a', text: 'Too heavy to wash away. Goes through walls rather than over them.' },
+  shell: { name: 'Shellback', hp: 4, speed: 2.3, ford: 2.4, mass: 6, climb: 1, dig: 3.2, size: 1.7, color: '#ffb27a', text: 'Too heavy to wash away. Goes through walls rather than over them.' },
   ember: { name: 'Cinderling', hp: 2, speed: 4.2, ford: 0.3, mass: 0.7, climb: 1.7, dig: 0.8, size: 0.9, hot: true, color: '#ff7a4d', maker: 'fire', text: 'Throws itself into thick forest near your buildings. A grove standing apart fools it. Water kills it.' },
-  delver: { name: 'Delver', hp: 3, speed: 3, ford: 99, mass: 3, climb: 9, dig: 0, size: 1.2, maker: 'canal', color: '#e8bd7e', text: 'Cuts a canal to your lowest building, and the sea follows. Rock stops it.' },
-  mason: { name: 'Mason', hp: 3, speed: 3.1, ford: 2, mass: 1.6, climb: 1.2, dig: 0, size: 1.1, maker: 'dam', color: '#d3cbb8', text: 'Dams your wheel’s stream, walls in the volcano, and ramps over walls.' },
-  eel: { name: 'Eel', hp: 3, speed: 5.6, ford: 99, mass: 2.2, climb: 0.7, dig: 0, size: 1.2, swim: true, color: '#6fb7ff', text: 'Swims anywhere there is water and bites from it. Dies on dry ground.' },
+  delver: { name: 'Delver', hp: 2, speed: 3, ford: 99, mass: 3, climb: 9, dig: 0, size: 1.2, maker: 'canal', color: '#e8bd7e', text: 'Cuts a canal to your lowest building, and the sea follows. Rock stops it.' },
+  mason: { name: 'Mason', hp: 2, speed: 3.1, ford: 2, mass: 1.6, climb: 1.2, dig: 0, size: 1.1, maker: 'dam', color: '#d3cbb8', text: 'Dams your wheel’s stream, walls in the volcano, and ramps over walls.' },
+  eel: { name: 'Eel', hp: 2, speed: 5.6, ford: 99, mass: 2.2, climb: 0.7, dig: 0, size: 1.2, swim: true, color: '#6fb7ff', text: 'Swims anywhere there is water and bites from it. Dies on dry ground.' },
   bell: { name: 'Tide Bell', hp: 3, speed: 0, ford: 99, mass: 99, climb: 0, dig: 0, size: 1.4, still: true, color: '#ffe08a', text: 'Rings the sea half a step higher every turn it stands.' },
   crab: { name: 'Old Barnacle', hp: 15, speed: 2.5, ford: 6, mass: 30, climb: 1.4, dig: 6, size: 4, boss: true, color: '#ff9a8a', text: 'It has eaten nine lighthouses. Too heavy to move. Drop it, burn it, or bring down lightning.' },
 }
@@ -66,11 +67,12 @@ export function simulate(S0, mine, { frames = true, relics = S0.relics || [] } =
   const live = () => S.things.filter((t) => t.hp > 0), stand = () => S.builds.filter((b) => b.hp > 0)
   const near = (x, y, r, fn) => { for (const t of S.things) if (t.hp > 0 && Math.hypot(t.x - x, t.y - y) <= r + FOES[t.k].size * 0.4) fn(t) }
   function disc(x, y, r, fn) { for (let j = Math.max(1, Math.ceil(y - r)); j <= Math.min(N - 2, y + r); j++) for (let i = Math.max(1, Math.ceil(x - r)); i <= Math.min(N - 2, x + r); i++) { const d = Math.hypot(i - x, j - y); if (d <= r) fn(j * N + i, d / r, i, j) } }
-  function spawn(kind, x, y) { const F = FOES[kind]; const t = { id: S.uid++, foe: true, k: kind, x, y, z: ground(S, x, y), vz: 0, vx: 0, vy: 0, hp: F.hp, max: F.hp, ang: Math.atan2(N / 2 - y, N / 2 - x), cd: 1.5, wet: 0, burn: 0, ice: 0, st: 0 }; S.things.push(t); say('spawn', { id: t.id, k: kind, x, y }); return t }
+  function spawn(kind, x, y) { const F = FOES[kind], hp = F.hp + (S.way && !F.boss && !F.still && kind !== 'skitter' ? S.biome : 0); const t = { // each season they come hardier
+       id: S.uid++, foe: true, k: kind, x, y, z: ground(S, x, y), vz: 0, vx: 0, vy: 0, hp, max: hp, ang: Math.atan2(N / 2 - y, N / 2 - x), cd: kind === 'skitter' ? 3 : 1.5, wet: 0, burn: 0, ice: 0, st: 0 }; S.things.push(t); say('spawn', { id: t.id, k: kind, x, y }); return t }
   // ---- combos: two gestures, or a gesture and the island, meeting. The first of each
   // kind in a turn pays 1 flame: at once while you are still playing, or next turn if it comes later.
   const more = has('crack') ? 1 : 0
-  function react(k, x, y) { const first = !combo[k]; combo[k] = 1; if (first) { S.combos++; if (step < main0) pay.push(casting - old.length); else if (S.gift < 3) S.gift++ } say('react', { k, x, y, first, now: step < main0, n: S.combos }) }
+  function react(k, x, y) { const first = !combo[k]; combo[k] = 1; if (first) { S.combos++; S.charge = Math.min(CHARGE, (S.charge || 0) + 1); if (step < main0) pay.push(casting - old.length); else if (S.gift < 3) S.gift++ } say('react', { k, x, y, first, now: step < main0, n: S.combos }) }
   const blast = (x, y, r, s) => blasts.push({ x, y, r, s, from: Math.max(step, main0) })
   function shock(x, y, r) { // a hard knock: ice bursts
     let n = 0; disc(x, y, r, (i) => { if (c[i] > 0.12) n++ }); let cold = 0; near(x, y, r, (t) => { if (t.ice > 0) cold++ }); if (n < 10 && !cold) return
@@ -82,7 +84,7 @@ export function simulate(S0, mine, { frames = true, relics = S0.relics || [] } =
     near(x, y, wide + 0.4, (t) => hit.add(t)); let wet = 0; for (const t of S.things) { const i = ix(t.x, t.y); if (t.hp > 0 && seen[i] && w[i] > 0.25) { hit.add(t); wet++ } }
     say('bolt', { x, y, wet: cells.filter((_, i) => i % 9 === 0) }); const extra = wet > 1 ? more : 0
     if (has('copper')) { let a = { x, y }; const far = [...hit]; if (far.length) a = far[far.length - 1]; for (let q = 0; q < 2; q++) { let b = null, bd = 16; for (const t of live()) { const d = Math.hypot(t.x - a.x, t.y - a.y); if (!hit.has(t) && d < bd) { b = t; bd = d } } if (!b) break; hit.add(b); say('leap', { x: a.x, y: a.y, x2: b.x, y2: b.y }); a = b } }
-    if (wet > 1) react('wire', x, y); for (const t of hit) hurt(t, n + extra, 'lightning'); shock(x, y, wide + 2.2)
+    if (wet > 1) react('wire', x, y); for (const t of hit) hurt(t, n + extra + (n === 2 && Math.hypot(t.x - x, t.y - y) < wide + 1 ? 1 : 0), 'lightning'); shock(x, y, wide + 2.2)
   }
   const clearOf = (r) => { const l = stand(); return (i) => l.every((b) => Math.hypot(b.x - i % N, b.y - ((i / N) | 0)) > r) }
   function soak(x, y, r) { // rain on thick forest: it bursts into growth
@@ -219,8 +221,8 @@ export function simulate(S0, mine, { frames = true, relics = S0.relics || [] } =
       if (F.maker === 'canal') { const floor = S.sea - (way === 'tide' ? 2.4 : 1.5); let cut = 0; disc(t.x + Math.cos(t.ang), t.y + Math.sin(t.ang), 1.8, (z) => { if (g[z] > floor && rk[z] < 0.6) { g[z] -= Math.min(g[z] - floor, (way === 'green' ? 8 - 5 * v[z] : 8) * DT); v[z] *= 0.9; cut = 1 } }); if (cut) { t.st = 5; if (step % 12 === 0) say('dig', { x: t.x + Math.cos(t.ang), y: t.y + Math.sin(t.ang) }) } }
       if (A && A.k === 'fire' && Math.hypot(A.x - t.x, A.y - t.y) < 1.8) { disc(t.x, t.y, 2, (z) => { if (v[z] > 0.1) f[z] = Math.max(f[z], 0.6) }); hurt(t, 9, 'spent'); return }
       if (A && A.k === 'dam' && (t.dams || 0) < 2 && Math.hypot(A.x - t.x, A.y - t.y) < 3.4 && !t.site) t.site = [A.x, A.y, 0]
-      if (t.site) { const q = t.site; q[2] += DT; t.st = 5; t.ang = Math.atan2(q[1] - t.y, q[0] - t.x); disc(q[0], q[1], 3, (z, d) => { g[z] += 5 * (1 - d * d) * DT / 2.4 }); if (step % 12 === 0) say('dig', { x: q[0], y: q[1] }); if (q[2] > 2.4) { t.site = null; t.dams = (t.dams || 0) + 1; say('dam', { x: q[0], y: q[1] }) } } else if (F.maker !== 'canal' && b && bd < reach && Math.abs(b.z - t.z) < 3.2 + F.size) { t.ang = Math.atan2(b.y - t.y, b.x - t.x); t.st = t.st === 2 ? 2 : 1; t.cd -= DT; if (t.cd <= 0) { t.cd = 4.2; hurt(b, F.boss ? 2 : 1, t.k); say('bite', { x: b.x, y: b.y }) } } else if (b && t.st !== 2) {
-        t.cd = Math.min(1.3, Math.max(0.9, t.cd)); const D = field[t.k]; let best = D[i], bx = 0, by = 0; const X = i % N, Y = (i / N) | 0
+      if (t.site) { const q = t.site; q[2] += DT; t.st = 5; t.ang = Math.atan2(q[1] - t.y, q[0] - t.x); disc(q[0], q[1], 3, (z, d) => { g[z] += 5 * (1 - d * d) * DT / 2.4 }); if (step % 12 === 0) say('dig', { x: q[0], y: q[1] }); if (q[2] > 2.4) { t.site = null; t.dams = (t.dams || 0) + 1; say('dam', { x: q[0], y: q[1] }) } } else if (F.maker !== 'canal' && b && bd < reach && Math.abs(b.z - t.z) < 3.2 + F.size) { t.ang = Math.atan2(b.y - t.y, b.x - t.x); t.st = t.st === 2 ? 2 : 1; t.cd -= DT; if (t.cd <= 0) { t.cd = t.k === 'skitter' ? 9 : 4.2; hurt(b, F.boss ? 2 : 1, t.k); say('bite', { x: b.x, y: b.y }) } } else if (b && t.st !== 2) {
+        t.cd = Math.min(t.k === 'skitter' ? 3 : 1.3, Math.max(0.9, t.cd)); const D = field[t.k]; let best = D[i], bx = 0, by = 0; const X = i % N, Y = (i / N) | 0
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x2 = X + dx, y2 = Y + dy; if (x2 < 0 || y2 < 0 || x2 >= N || y2 >= N) continue; const d = D[y2 * N + x2]; if (d < best) { best = d; bx = x2; by = y2 } }
         if (best < D[i]) {
           const a = Math.atan2(by - t.y, bx - t.x), j = by * N + bx, s = (g[j] + c[j] - g[i] - c[i]) / Math.max(1, Math.hypot(bx - X, by - Y)); let da = a - t.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); t.ang += clamp(da, -0.3, 0.3)
@@ -249,7 +251,7 @@ export function simulate(S0, mine, { frames = true, relics = S0.relics || [] } =
   for (const t of S.things) { t.site = null; t.caught = t.torn = t.slam = t.hold = 0; t.rip = t.held = 0 }
   if (frames) frame()
   for (const e of foresee) if (e.k === 'ebb') seaNow += e.d; else if (e.k === 'freeze') { for (let i = 0; i < M; i++) if (w[i] > 0.03 && w[i] < 2.2) { c[i] += w[i]; w[i] = fx[i] = fy[i] = 0 } say('frost', { x: N / 2, y: N / 2, r: 40 }) } else if (e.k === 'blow') wind.push({ x: N / 2, y: N / 2, r: 110, dx: e.dx, dy: e.dy, p: 0.3, shove: 3.4, for: MAIN })
-  for (const p of plays) { casting++ // each card gets half a second of its own, while everything alive holds its breath
+  for (const p of plays) { casting++; if (CARDS[p.id].great) S.charge = 0 // each card gets half a second of its own, while everything alive holds its breath
     const C = CARDS[p.id]; const mem = {}; say('cast', { card: p.id, x: p.pts[0]?.[0], y: p.pts[0]?.[1] })
     for (let q = 0; q < PRE; q++) { C.apply(api, p, (q + 1) / PRE, 1 / PRE, mem, q === PRE - 1); if (p.ch && q === PRE - 1) infuse(p); water(false); talus(); if (step % 2 === 0) lava(); bodies(false); step++; if (frames && step % KEY === 0) frame() }
   }
@@ -275,7 +277,8 @@ export function simulate(S0, mine, { frames = true, relics = S0.relics || [] } =
   if (S.peak && S.goal === 'peak') { let q = 0; disc(S.peak.x, S.peak.y, 2.5, (i) => { q += w[i] - l[i] }); if (q / 20 > 0.5) { S.doused = (S.doused || 0) + 1; say('doused', { x: S.peak.x, y: S.peak.y, n: S.doused }) } }
   S.things = live(); for (const t of S.things) { t.vx = t.vy = 0 } S.turn++; settle(S)
   const L = S.builds.find((b) => b.k === 'light')
-  S.over = !L || L.hp <= 0 ? 'lost' : S.goal === 'crab' && S.turn > S.from + 1 && !S.things.some((t) => t.k === 'crab') ? 'won' : S.goal === 'peak' && S.doused >= 3 ? 'won' : S.turn >= S.turns ? 'won' : null
+  const calm = S.goal === 'hold' && S.way && !S.things.length && !S.script.some((e) => e.turn >= S.turn && (e.k === 'spawn' || e.k === 'wave'))
+  S.over = !L || L.hp <= 0 ? 'lost' : S.goal === 'crab' && S.turn > S.from + 1 && !S.things.some((t) => t.k === 'crab') ? 'won' : S.goal === 'peak' && S.doused >= 3 ? 'won' : calm || S.turn >= S.turns ? 'won' : null
   return { S, out, ev, ready, total, pay }
 }
 // For the forecast and the bots: how good is where this leaves us?
