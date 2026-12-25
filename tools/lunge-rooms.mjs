@@ -20,6 +20,13 @@ for (let i = 0; i < N; i++) for (const room of ['fight', 'suture', 'chase']) {
 }
 check(cut === 0, 'every tile can be reached'); check(sutBad.length === 0, `${sut} sutures, all sewable${sutBad.length ? ` except ${sutBad.length}: ${JSON.stringify(sutBad.slice(0, 5))}` : ''} · about ${steps.sort((a, b) => a - b)[steps.length >> 1]} steps · ${two} with only two stitches`)
 check(cyBad === 0, `${cysts} cysts, all can be fenced in${cyBad ? ` except ${cyBad}` : ''}`)
+// Nothing you stand beside may be untouchable: every weapon, every creature, every side, within a few plain strikes.
+const proof = []; for (const w in L.WEAPONS) for (const k in L.FOES) { if (L.FOES[k].boss || k === 'sac') continue; for (let d = 0; d < 6; d++) {
+  const s = L.newRun(5, [w, w === 'spear' ? 'bow' : 'spear']); L.travel(s, 1); s.h.fill(0); s.walls = []; s.pits = []; s.hole = []; s.mus = []; s.nodes = []; s.flow = {}; s.webs = []; s.marks = []; s.me.q = s.me.r = s.me.focus = 0; s.thread = [key(0, 0)]; const [x, y] = DIR[d], hp = L.FOES[k].hp
+  s.foes = [{ id: 99, k, q: x, r: y, hp, max: hp, n: 0, face: (d + 3) % 6, up: true }]; let hurt = false
+  for (let n = 0; n < 2 && !hurt; n++) { const f = s.foes[0]; f.q = x; f.r = y; s.me.q = s.me.r = 0; s.me.hp = 6; if (!L.act(s, { a: 'hit', d })) break; const g = s.foes.find((o) => o.id === 99); hurt = !g || g.hp < hp }
+  if (!hurt) proof.push(w + '/' + k) } }
+check(!proof.length, 'every weapon can hurt every creature standing beside it' + (proof.length ? ': not ' + [...new Set(proof)].join() : ''))
 // The map: every chamber can be reached, and none is a dead end.
 let bad = 0, none = 0; for (let i = 0; i < 300; i++) { const m = L.newRun(i * 77, ['spear', 'bow']).map; let on = [0, 1, 2]; m.forEach((row, d) => { if (on.length < row.length) bad++; on = [...new Set(on.flatMap((j) => row[j]?.to || []))].filter((j) => m[d + 1]?.[j]) }); if (!m.slice(1, 4).some((r) => r.some((n) => n.k === 'spring')) || !m[2].some((n) => n.k === 'memory')) none++ }
 check(!bad && !none, '300 maps: every chamber reachable, a memory and a spring in every act')

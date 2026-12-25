@@ -26,13 +26,13 @@ export const FOES = {
   eel: { name: 'Eel', hp: 3, cost: 2.4, text: 'Lines you up, then charges the whole line, through anything.' },
   urchin: { name: 'Urchin', hp: 3, cost: 2, text: 'Spines go up every other turn. Touch it then and it stabs back.' },
   nest: { name: 'Nest', hp: 4, cost: 2.6, text: 'Hatches a grub every third turn.' },
-  shell: { name: 'Shell', hp: 3, cost: 2.4, text: 'Armoured across its front. Get round it, or stun it.' },
+  shell: { name: 'Shell', hp: 3, cost: 2.4, text: 'Armoured across its front. Get round it, or strike it once to knock the guard aside.' },
   blinker: { name: 'Blinker', hp: 2, cost: 2, text: 'Strikes from up to 3 tiles away, then vanishes to somewhere else.' },
   weaver: { name: 'Weaver', hp: 1, cost: 1.8, text: 'Throws webs. Tearing free takes a whole step.' },
   bloat: { name: 'Bloat', hp: 2, cost: 1.8, text: 'Drifts up to you, then bursts over every tile beside it. Killing it bursts it too.' },
   snip: { name: 'Snip', hp: 1, cost: 1.3, text: 'Hunts your thread, and cuts it wherever it steps on it.' },
   tongue: { name: 'Tongue', hp: 3, cost: 2.2, text: 'Licks down a line and drags you over to it.' },
-  cyst: { name: 'Cyst', hp: 3, cost: 2.6, text: 'Ordinary steps slide off it. Fence it in, or use an Art, a slam, a fall or a burst. Pulses every fourth turn.' },
+  cyst: { name: 'Cyst', hp: 3, cost: 2.6, text: 'Moving blows slide off it. Fence it in to crush it, or stand and strike it by hand. Pulses every fourth turn.' },
   flea: { name: 'Flea', hp: 2, cost: 2.1, text: 'Springs up to 4 tiles onto wherever you are standing. Cliffs mean nothing to it.' },
   scab: { name: 'Scab', hp: 2, cost: 1.9, text: 'Grows a cliff out of a tile beside you. Be standing there and you ride up with it.' },
   molar: { name: 'Molar', hp: 4, cost: 2.8, text: 'Slow, with a very wide bite that knocks you back a tile.' },
@@ -210,10 +210,10 @@ export function enter(s, room, organ = 'skin') {
 export function openExits(s) { s.cleared = true; s.marks = []; s.webs = []; s.foes = [] }
 // Three tiny chambers that teach stepping, reading red, and the thread.
 export const LESSONS = [
-  { w: ['spear', 'scythe'], text: 'Your step is your strike. The spear stabs what is ahead of you. Tap a tile beside you and walk at the grub.', foes: [['grub', 0, -1]] },
+  { w: ['spear', 'scythe'], text: 'Your step is your strike. The spear stabs what is ahead of you as you move. If something is right beside you, tap it to strike where you stand.', foes: [['grub', 0, -1]] },
   { w: ['scythe', 'hammer'], text: 'Red tiles get hit after your next move. Hold any tile to see what would happen, let go to do it, or slide away.', foes: [['grub', 0, 1], ['thorn', 1, -1]] },
   { w: ['spear', 'twin'], text: 'Higher ground hits harder, both ways. Get up on the hill, then strike down at it.', foes: [['shell', 0, -2]], up: [[0, 1], [0, 0], [1, 0], [-1, 1], [1, -1]] },
-  { w: ['spear', 'scythe'], text: 'Blades slide off a cyst. But you trail a thread. Close the gap round the cyst from one end to the other, and the thread pulls tight. Stepping back along it winds it in.', foes: [['cyst', 2, 0]], walls: [[2, -1], [3, -1], [3, 0]] },
+  { w: ['spear', 'scythe'], text: 'Moving blows slide off a cyst, and chipping at it by hand is slow. But you trail a thread. Close the gap round the cyst from one end to the other, and the thread pulls tight. Stepping back along it winds it in.', foes: [['cyst', 2, 0]], walls: [[2, -1], [3, -1], [3, 0]] },
 ]
 export function lesson(i) { const l = LESSONS[i], s = newRun(7 + i, l.w); enter(s, 'fight'); s.h = new Array(W * W).fill(0); for (const c of l.up || []) s.h[key(...c)] = 1; s.walls = (l.walls || []).map((c) => key(...c)); s.hole = []; s.pits = []; s.flow = {}; s.foes = []; for (const [k, q, r] of l.foes) mkFoe(s, k, [q, r], { n: 0 }); s.lesson = i + 1; return s }
 
@@ -225,7 +225,7 @@ function flow(s, q0, r0, out) { const D = new Array(W * W).fill(99), Q = [[q0, r
 function hurt(s, f, n, o, ev) { // o: {from:{q,r}, touch, push}
   if (!f || f.hp <= 0) return
   const m = s.me, w = s.hand
-  if (f.k === 'cyst' && s.turn < 40 && w && !o.blunt && !s.arting) { ev.push({ t: 'block', q: f.q, r: f.r }); return }
+  if (f.k === 'cyst' && s.turn < 40 && w && !o.blunt && !s.arting && !s.jab) { ev.push({ t: 'block', q: f.q, r: f.r }); return }
   if (f.k === 'worm' && o.at && o.at[0] === f.q && o.at[1] === f.r && !f.stun) { ev.push({ t: 'block', q: f.q, r: f.r }); return }
   if (f.k === 'shell' && o.from && !f.stun) { const d = dirTo(f, o.from), k = Math.min(rot(d, -f.face), rot(f.face, -d)); if (k <= 1) { ev.push({ t: 'block', q: f.q, r: f.r }); return } }
   if (f.k === 'urchin' && o.touch && f.up && !f.stun && !has(s, 'silk')) { ev.push({ t: 'spine', q: f.q, r: f.r }); wound(s, f, ev) }
@@ -334,12 +334,20 @@ function strike(s, A, B, d, w, bonus, ev) {
   if (w === 'bow') { const split = has(s, 'split'); for (let i = split ? 1 : 2, j = 1; j <= 6; j++) { const c = at(B, d, j); if (steep(s, lvl(s, B.q, B.r), ...c)) break; const f = foeAt(s, ...c); if (!f) continue; if (j < i) break; hurt(s, f, 1 + bonus, { from: B, touch: false, at: c }, ev); if (has(s, 'venom')) f.venom = 1; ev.push({ t: 'arrow', q: B.q, r: B.r, q2: c[0], r2: c[1] }); if (!split) break } }
   if (w === 'twin') for (const [o, dd] of [[B, d], [A, back]]) for (let i = 1; i <= 1 + reach; i++) { const c = at(o, dd, i); if (wall(s, ...c)) break; hit(c, 1) }
 }
-// Actions: {a:'step',d} {a:'wait'} {a:'swap'} {a:'art', d|q,r}. Returns events, or null if not allowed.
+// Striking what is right in front of you, without moving. Weaker than stepping well, but it always works.
+function jab(s, d, ev) {
+  const m = s.me, w = m.w[m.i], c = [m.q + DIR[d][0], m.r + DIR[d][1]], f = foeAt(s, ...c), guard = f.k === 'shell' && !f.stun, bonus = (m.charge && has(s, 'patience') ? 2 : 0) + (m.swapped && has(s, 'quick') ? 1 : 0)
+  if (w === 'spear' || w === 'twin') strike(s, m, m, d, w, bonus, ev)
+  else { ev.push({ t: 'swing', w, d, q: m.q, r: m.r, aq: m.q, ar: m.r }); hurt(s, f, 1 + bonus, { from: { q: m.q, r: m.r }, touch: w !== 'bow', at: c }, ev); if (w === 'hammer') push(s, f, d, 1, ev) }
+  if (guard && f.hp > 0) { f.stun = 2; s.marks = s.marks.filter((k) => k.f !== f.id); f.aim = false }
+}
+// Actions: {a:'hit',d} {a:'step',d} {a:'wait'} {a:'swap'} {a:'art', d|q,r}. Returns events, or null if not allowed.
 export function legal(s, x) {
   const m = s.me; if (m.hp <= 0) return false
   if (x.a === 'swap') return m.w.length > 1
   if (x.a === 'wait') return true
   if (x.a === 'reel') return !s.cleared && s.thread.length > 2 && (m.focus > 0 || s.spool) && free(s, ...cellOf(s.thread[0]))
+  if (x.a === 'hit') return !s.cleared && !!foeAt(s, m.q + DIR[x.d][0], m.r + DIR[x.d][1]) && !steep(s, lvl(s, m.q, m.r), m.q + DIR[x.d][0], m.r + DIR[x.d][1])
   if (x.a === 'step') return free(s, m.q + DIR[x.d][0], m.r + DIR[x.d][1]) && lvl(s, m.q + DIR[x.d][0], m.r + DIR[x.d][1]) - lvl(s, m.q, m.r) <= climb(s)
   if (x.a !== 'art' || m.focus < artCost(s) || s.cleared) return false
   const w = m.w[m.i]
@@ -356,6 +364,7 @@ export function act(s, x) {
   if (x.a === 'swap') { m.i = (m.i + 1) % m.w.length; m.swapped = true; s.hand = null; ev.push({ t: 'swap' }); return ev }
   const A = { q: m.q, r: m.r }; let quick = false
   if (x.a === 'wait') { m.charge = 1; m.last = -1; ev.push({ t: 'wait' }) }
+  else if (x.a === 'hit') { s.jab = true; jab(s, x.d, ev); s.jab = false; m.last = -1; m.charge = 0; m.swapped = false }
   else if (x.a === 'step') {
     m.q += DIR[x.d][0]; m.r += DIR[x.d][1]; ev.push({ t: 'step', q: A.q, r: A.r })
     if (m.webbed && !has(s, 'silk')) { m.webbed = false; m.last = -1; ev.push({ t: 'tear', q: A.q, r: A.r }) }
@@ -521,7 +530,7 @@ export function darkOffers(s) { return DARK.filter((g) => !s.grafts.includes(g.i
 export function mend(s) { s.mended++; s.me.hp = Math.max(1, s.me.hp - 1) }
 export function tear(s, id) { s.torn++; if (id) addGraft(s, id) }
 export function addGraft(s, id) { s.grafts.push(id); if (id === 'cold') { s.me.max--; s.me.hp = Math.min(s.me.hp, s.me.max) } if (id === 'marrow') { s.me.max += 2; s.me.hp = Math.min(s.me.max, s.me.hp + 2) } }
-export function actions(s) { const m = s.me, out = [{ a: 'wait' }, { a: 'reel' }]; for (let d = 0; d < 6; d++) out.push({ a: 'step', d }); if (m.focus >= artCost(s)) { const aim = WEAPONS[m.w[m.i]].aim; if (aim === 'dir') for (let d = 0; d < 6; d++) out.push({ a: 'art', d }); else if (aim === 'cell') for (const [q, r] of CELLS) out.push({ a: 'art', q, r }); else out.push({ a: 'art' }) } return out.filter((x) => legal(s, x)) }
+export function actions(s) { const m = s.me, out = [{ a: 'wait' }, { a: 'reel' }]; for (let d = 0; d < 6; d++) out.push({ a: 'step', d }, { a: 'hit', d }); if (m.focus >= artCost(s)) { const aim = WEAPONS[m.w[m.i]].aim; if (aim === 'dir') for (let d = 0; d < 6; d++) out.push({ a: 'art', d }); else if (aim === 'cell') for (const [q, r] of CELLS) out.push({ a: 'art', q, r }); else out.push({ a: 'art' }) } return out.filter((x) => legal(s, x)) }
 
 // What a stranger's bargain does, one word at a time: the page and the bot share it.
 export function deal(s, words) {
