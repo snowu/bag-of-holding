@@ -6,7 +6,7 @@ export const WAYS = {
   cinder: { name: 'The Cinderhand', icon: '🌋', color: '#ff9a4d', touch: ['beckon'], build: 'kiln', work: 'levee', great: 'skyfall', deck: ['flare', 'flare', 'vent', 'pillar', 'gale', 'spark', 'spring', 'fissure'], own: ['vent', 'pillar', 'fissure', 'flare'],
     text: 'Once a turn, call the mountain’s lava to a place.', law: 'They walk straight into it, and what cools is new land. Buildings on rock never burn. The rest do.', vows: [['mouths', 'steam'], ['newland', 'stonework']] },
   green: { name: 'The Greenhand', icon: '🌳', color: '#8fe07a', touch: ['sow'], build: 'hive', work: 'plant', great: 'wild', deck: ['bramble', 'bramble', 'bloom', 'wake', 'spring', 'gale', 'frost', 'quake'], own: ['bramble', 'bloom', 'wake', 'spring'],
-    text: 'Once a turn, spread the forest from where it already grows.', law: 'Dark, thick green grabs what walks in, for 1 damage, and tears. It grows back by itself. It also burns.', vows: [['thorns', 'sprout'], ['oldgrowth', 'orchard']] },
+    text: 'Once a turn, spread the forest from where it already grows.', law: 'Dark, thick green grabs what walks in, for 1 damage, and tears. It grows back thin: only what you tend is thick enough to hold them. It also burns.', vows: [['thorns', 'sprout'], ['oldgrowth', 'orchard']] },
 }
 export const COMMON = ['ridge', 'trench', 'gale', 'spark', 'frost', 'lift', 'quake']
 export const VOWS = {
