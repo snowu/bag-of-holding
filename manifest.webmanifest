@@ -1,8 +1,8 @@
 {
-  "id": "/carry-on/",
-  "name": "Quick games",
-  "short_name": "Quick games",
-  "description": "A handful of light games you can pick up for a few minutes.",
+  "id": "/bag-of-holding/",
+  "name": "Bag of Holding",
+  "short_name": "Bag of Holding",
+  "description": "Quick games. More of them than should fit.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
