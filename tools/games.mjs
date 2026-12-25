@@ -4,7 +4,7 @@ export const GAMES = [
   {
     id: 'breakwater', name: 'Breakwater', bg: '#0b1a30', color: '#6fd0ff', orientation: 'portrait',
     blurb: 'Hold one island for nine nights. Raise hills, call waves, and see the turn before it happens.',
-    font: 'Texturina', weight: 800,
+    font: 'Pirata One',
     icon: `<rect width="100" height="100" fill="#0b1a30"/><circle cx="74" cy="24" r="12" fill="#fff1c9"/><path d="M41 30 L59 30 L64 70 L36 70 Z" fill="#fff3e0"/><path d="M39.6 41 L60.4 41 L61.7 51 L38.3 51 Z M37 61 L63 61 L64 70 L36 70 Z" fill="#e0523c"/><rect x="42" y="19" width="16" height="11" fill="#ffd98a"/><path d="M39 20 L50 10 L61 20 Z" fill="#22304a"/><path d="M0 66 Q14 54 28 66 T56 68 T84 66 T112 68 V100 H0 Z" fill="#2f8fc0"/><path d="M0 80 Q14 70 28 80 T56 80 T84 80 T112 80 V100 H0 Z" fill="#8fe0ff"/>`,
   },
   {
