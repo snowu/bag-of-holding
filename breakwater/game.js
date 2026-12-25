@@ -166,6 +166,20 @@ scrub.addEventListener('pointerdown', (e) => { sliding = true; scrub.setPointerC
 $('#undo').onclick = undo; $('#go').onclick = commit
 
 // ---------- fingers on the island ----------
+// Fits the island, and wherever tonight's visitors land, into the screen above the desk.
+// It moves when the night, the page or the window changes, and never once you have zoomed or panned.
+let framed = '', aim = null, byHand = false, settle = 0
+function frame(dt) {
+  const W = innerWidth, H = innerHeight, C = gfx.cam, big = mode === 'title' || mode === 'film', key = [big ? mode : 'isle', S && !big ? S.seed + '.' + (R?.night ?? 0) : '', mode === 'dusk', W, H].join()
+  if (key !== framed && cur) { const same = framed.split(',')[1] === key.split(',')[1]; if (!same) byHand = false; framed = key; settle = 0.12; if (byHand) settle = 0 }
+  if (settle > 0 && (settle -= dt) <= 0 && cur) {
+    const pts = [], sea = cur.sea ?? 4; for (let y = 3; y < N; y += 4) for (let x = 3; x < N; x += 4) if (gfx.landAt(x, y) > sea - 0.2) pts.push([x, gfx.landAt(x, y), y])
+    if (S && !big) for (const e of S.script || []) if (e.k === 'spawn' || e.k === 'adrift') pts.push([clamp(e.x, 0, N), sea, clamp(e.y, 0, N)])
+    const wide = W >= 1000 && H >= 520, t = big ? H * 0.1 : wide ? 22 : Math.max($('#top')?.getBoundingClientRect().bottom || 0, 60) + 6, b = big ? H * (mode === 'title' ? 0.62 : 0.86) : ($('#bot')?.getBoundingClientRect().top || H * 0.65), m = W > 700 ? 40 : 10
+    if (pts.length > 6 && b - t > 80) { const first = !aim || aim.seed !== S?.seed; if (first) C.pitch = W > H && !big ? 0.74 : 0.88; aim = { ...gfx.fit(pts, { x: m, y: t, w: W - m * 2, h: b - t }, first && !big ? [0, 0.12, 0.24, 0.36, 0.5, -0.12, -0.24, -0.36, -0.5] : [C.yaw]), seed: S?.seed, turn: first && !big } }
+  }
+  if (aim && !byHand) { const k = 1 - Math.exp(-dt * 6); for (const q of ['dist', 'cy', 'tx', 'tz', ...(aim.turn ? ['yaw'] : [])]) C[q] += (aim[q] - C[q]) * k; if (aim.turn && Math.abs(aim.yaw - C.yaw) < 0.004) aim.turn = false }
+}
 const fingers = new Map(); let pinch = null, tapAt = null
 const inside = (p) => p && [clamp(p[0], 1.5, N - 2.5), clamp(p[1], 1.5, N - 2.5)]
 cv.addEventListener('pointerdown', (e) => {
@@ -177,9 +191,9 @@ cv.addEventListener('contextmenu', (e) => e.preventDefault()); cv.addEventListen
 cv.addEventListener('pointermove', (e) => {
   hover = e.pointerType === 'mouse' && !e.buttons ? [e.clientX, e.clientY] : null
   const o = fingers.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]); const C = gfx.cam
-  if (fingers.size === 2 && pinch) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; C.dist = clamp(pinch.z * pinch.d / Math.max(30, d), 95, 390); const k = C.dist * 0.0013, mx = (m[0] - pinch.m[0]) * k, my = (m[1] - pinch.m[1]) * k * 1.4; C.tx = clamp(C.tx - Math.cos(C.yaw) * mx - Math.sin(C.yaw) * my, -48, 48); C.tz = clamp(C.tz + Math.sin(C.yaw) * mx - Math.cos(C.yaw) * my, -48, 48); pinch.m = m; return }
+  if (fingers.size === 2 && pinch) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; byHand = true; C.dist = clamp(pinch.z * pinch.d / Math.max(30, d), 95, 620); const k = C.dist * 0.0013, mx = (m[0] - pinch.m[0]) * k, my = (m[1] - pinch.m[1]) * k * 1.4; C.tx = clamp(C.tx - Math.cos(C.yaw) * mx - Math.sin(C.yaw) * my, -48, 48); C.tz = clamp(C.tz + Math.sin(C.yaw) * mx - Math.cos(C.yaw) * my, -48, 48); pinch.m = m; return }
   if (stroke && stroke.id === e.pointerId) { const p = inside(gfx.pick(e.clientX, e.clientY)); if (!p) return; if (stroke.build) { stroke.pts = [p]; return } const q = S.hand[sel], K = CARDS[q.id]; if (K.shape === 'spot' || K.shape === 'sky') { stroke.pts = [p]; return } if (K.shape === 'swipe') { const a = stroke.pts[0], d = Math.hypot(p[0] - a[0], p[1] - a[1]), k = Math.min(1, lenOf(q) / (d || 1)); stroke.pts = [a, [a[0] + (p[0] - a[0]) * k, a[1] + (p[1] - a[1]) * k]]; return } const l = stroke.pts[stroke.pts.length - 1], d = Math.hypot(p[0] - l[0], p[1] - l[1]); let used = 0; for (let i = 1; i < stroke.pts.length; i++) used += Math.hypot(stroke.pts[i][0] - stroke.pts[i - 1][0], stroke.pts[i][1] - stroke.pts[i - 1][1]); const room = lenOf(q) - used; if (d > 1.2 && room > 0.3) { const k = Math.min(1, room / d); stroke.pts.push([l[0] + (p[0] - l[0]) * k, l[1] + (p[1] - l[1]) * k]); buzz(3) } return }
-  if (fingers.size === 1 && !stroke && (orbit || sel < 0 || mode !== 'plan')) { C.yaw -= dx * 0.008; C.pitch = clamp(C.pitch + dy * 0.005, 0.32, 1.4) }
+  if (fingers.size === 1 && !stroke && (orbit || sel < 0 || mode !== 'plan')) { if (aim) aim.turn = false; C.yaw -= dx * 0.008; C.pitch = clamp(C.pitch + dy * 0.005, 0.32, 1.4) }
 })
 function lift(e) {
   const had = fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; if (orbit) { orbit = false; return } if (!had || mode === 'play') return
@@ -188,7 +202,7 @@ function lift(e) {
   if ((mode === 'dusk' || mode === 'plan') && sel < 0 && tapAt && now - tapAt[2] < 0.35 && Math.hypot(e.clientX - tapAt[0], e.clientY - tapAt[1]) < 12) about(e.clientX, e.clientY)
 }
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift)
-cv.addEventListener('wheel', (e) => { gfx.cam.dist = clamp(gfx.cam.dist * (1 + e.deltaY * 0.001), 95, 390) }, { passive: true })
+cv.addEventListener('wheel', (e) => { byHand = true; gfx.cam.dist = clamp(gfx.cam.dist * (1 + e.deltaY * 0.001), 95, 620) }, { passive: true })
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || !S || $('#hud').hidden) return; const k = e.key.toLowerCase(), hit = (b) => { if (b && !b.disabled) { b.click(); e.preventDefault() } }
   if (mode === 'play') { if (k === ' ' && !e.repeat) { speed = speed === 1 ? 2.6 : 1; e.preventDefault() } return } if (mode !== 'plan' && mode !== 'dusk') return
@@ -233,7 +247,7 @@ function blend(a, b, k) { const by = new Map(b.u.map((u) => [u[0], u])); return 
 let loaded = -1, loadedF = null, slow = 0, frames = 0, wake = 0, crash = 0
 function update(dt) {
   // eased in seconds, so a slow phone settles as fast
-  { const W = innerWidth, Hh = innerHeight; gfx.cam.cy += ((mode === 'title' ? 0.36 : Hh > W ? 0.405 : W >= 760 && Hh >= 520 && S ? 0.37 : 0.46) - gfx.cam.cy) * (1 - Math.exp(-dt * 9)) }
+  frame(dt)
   if (because && !glide && !busy) because.t += dt
   now += dt; const D = mode === 'title' ? demo : F; if (mode === 'film') { reel.t += dt; view = Math.min(reel.out.length - 1, reel.t / 1.5); reel.S.biome = reel.l[Math.floor(view)].act; gfx.cam.yaw += dt * 0.2; $('#film-n').textContent = Math.floor(view + 0.3) ? `Dawn ${Math.floor(view + 0.3)}` : 'The first evening' } if (!D && mode === 'title') return
   if (mode === 'title' && D) { view = Math.min(D.out.length - 1, view + dt / (KEY * DT) * 0.8); if (view >= D.out.length - 1) { tile = D.S.turn >= 4 ? makeIsle(3 + Math.floor(Math.random() * 60), { act: Math.floor(Math.random() * 3), goal: 'surge', layer: 2 }) : D.S; if (wake !== D.id) { wake = D.id; wantId++; worker.postMessage({ id: wantId, S: tile, plays: [] }) } } gfx.cam.yaw += dt * 0.07 }
@@ -252,7 +266,7 @@ function render() {
   for (const u of cur.u) { const T = FOES[u[1]], st = u[7]; ents.push({ k: u[1], x: u[2], y: u[3], h: u[4], ang: foeAng(u[6]), w: (view * KEY * DT) * (st === 4 ? 0 : st === 6 ? 0.8 : 2.4) + u[0], go: st === 0 || st === 5 ? 1 : st === 2 ? 1.6 : 0.1, hit: st === 1 ? Math.max(0, Math.sin(view * 0.9)) * 0.9 : st === 5 ? Math.sin(view * 1.5) * 0.6 : 0, s: u[1] === 'crab' ? 1.4 : u[1] === 'skitter' ? 1.8 : u[1] === 'stilt' ? 1.9 : 2.4, tint: st === 6 ? [0.3, 0.6, 0.25] : [0.65, 0.9, 1], mix: st === 4 ? 0.75 : st === 6 ? 0.6 : 0, flash: Math.max(0, 1 - (now - (hits[u[0]] ?? -9)) * 5) }) }
   for (const o of cur.d || []) ents.push({ k: o[1], x: o[2], y: o[3], h: o[4] + Math.sin(now * 1.9 + o[0]) * 0.16, ang: foeAng(o[5]), w: now * 1.4 + o[0], s: 1.7, flash: 0 })
   const L = cur.b.find((b) => b[1] === 'light'), beams = L && L[5] > 0 ? [0, Math.PI].map((a) => ({ x: L[2], y: L[3], h: L[4] + 7.2, a: now * 0.7 + a, s: 0.13 + night * 0.35 })) : []
-  gfx.draw({ t: now, act, wild: S?.way === 'green' && mode !== 'title' && mode !== 'film' ? 1 : 0, tide: mode === 'dusk' ? lastTide(R, S) : 0, sea: cur.sea, ents, parts: parts.filter((p) => !p.text).map((p) => ({ ...p, a: p.a * (1 - (p.t / p.life) ** 2) })), fore: future * 0.75, night, flash: Math.min(0.7, flash), beams })
+  gfx.draw({ t: now, act, wild: S?.way === 'green' && mode !== 'title' && mode !== 'film' ? 1 : 0, tide: mode === 'dusk' ? lastTide(R, S) : 0, sea: cur.sea, ents, parts: parts.filter((p) => !p.text).map((p) => ({ ...p, a: p.a * (1 - (p.t / p.life) ** 2) })), fore: future * 0.75, night, flash: Math.min(0.7, flash), beams, lamps: cur.b.filter((b) => b[5] > 0 && (b[1] === 'light' || b[1] === 'house' || b[1] === 'kiln')).sort((a, b) => (a[1] === 'light' ? -1 : b[1] === 'light' ? 1 : 0)).map((b) => [b[2], b[3], b[4] + (b[1] === 'light' ? 6.5 : 2.6), b[1] === 'light' ? 2.6 : 0.9]) })
   over(future, W, Hh)
   if (F && mode === 'plan') { const k = (view - F.ready) / Math.max(1, F.end - F.ready), w = scrub.clientWidth - 34; scrub.children[0].style.width = clamp(k, 0, 1) * w + 17 + 'px'; scrub.children[1].style.left = clamp(k, 0, 1) * w + 'px'; scrub.children[2].textContent = busy ? 'looking ahead…' : k > 0.02 ? `${(k * 6.4).toFixed(1)} seconds from now` : 'drag to see what will happen'; scrub.classList.toggle('hint', lesson >= 0.5 && lesson < 1) }
 }
@@ -291,6 +305,5 @@ function over(future, W, Hh) {
   if (day) { if (aim && tool) { const no = H.cannot(R, S, tool, ...aim), c = no ? '#ff5a6e' : '#8ff0c0', p = P(...aim); ring(...aim, BUILDS[tool].r, c, 2.5, c + '28'); if (no) txt(no, clamp(p[0], 90, W - 90), p[1] - 40, 13, c) } if (S.peak) { const p = P(S.peak.x, S.peak.y, 1); if (R.night < 3) { ring(S.peak.x, S.peak.y, 11, '#ff9a4d90', 1.5); txt('warm ground', p[0], p[1], 11, '#ffc08a') } } if (stroke) { const p = stroke.pts[0], no = H.cannot(R, S, tool, ...p), c = no ? '#ff5a6e' : '#8ff0c0'; ring(...p, BUILDS[tool].r, c, 3, c + '33'); if (tool === 'house') ring(...p, 5, '#a8d08a90', 1.5); const q = P(...p); txt(no || 'Let go to build', clamp(q[0], 90, W - 90), q[1] - 46, 13, c) } return }
   const q = S.hand[sel]; if (q) { const K = CARDS[q.id]; if (aim && K.shape !== 'sky') ring(...aim, K.r + (K.shape === 'spot' && q.up && ['frost', 'quake', 'grove'].includes(q.id) ? 3 : 0), K.color, 2, K.color + '1c'); if (stroke) { const s = stroke.pts, e = s[s.length - 1]; if (K.shape === 'line') path(s, K.r, K.color); else if (K.shape === 'swipe') { ring(...(q.id === 'gale' && s.length > 1 ? [(s[0][0] + e[0]) / 2, (s[0][1] + e[1]) / 2] : s[0]), K.r, K.color, 2, K.color + '22'); if (s.length > 1) arrow(s[0], e, '#fff', 7) } else if (K.shape === 'spot') { ring(...e, K.r + (q.up && ['frost', 'quake', 'grove'].includes(q.id) ? 3 : 0), K.color, 3, K.color + '33'); const p = P(...e); c2.fillStyle = '#fff'; c2.beginPath(); c2.arc(p[0], p[1], 3, 0, 7); c2.fill() } } }
 }
-if (innerWidth >= 760 && innerHeight >= 520) gfx.cam.dist = 335 // room for the dock
 title(); keepPicture(cv); every((raw) => { const dt = Math.min(raw, 0.1); try { update(dt) } finally { render() } })
 window.__bw = { get because() { return because }, ask, to, set F(v) { F = v }, get R() { return R }, set R(v) { R = v }, get S() { return S }, get F() { return F }, get mode() { return mode }, get busy() { return busy }, still: () => still, dusk, morning, fall, H, tool: (t) => { tool = t; hud() }, raise, enter, left, school, film: () => reel, get view() { return view }, set view(v) { view = v }, get plays() { return plays }, set speed(v) { speed = v }, gfx, save, toybox, title, play, commit, turn, select: (i) => { sel = i; hud() } }
