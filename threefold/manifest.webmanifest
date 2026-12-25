@@ -2,7 +2,7 @@
   "id": "/carry-on/threefold/",
   "name": "Threefold",
   "short_name": "Threefold",
-  "description": "Solve a room with your own past selves. 24 hand-made rooms with one trick each, three new ones every day, and an endless run.",
+  "description": "Small puzzles you solve with your own past selves.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

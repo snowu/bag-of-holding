@@ -9,7 +9,7 @@ import { GAMES } from './games.mjs'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 const site = new URL('../_site', import.meta.url).pathname
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' }
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' }
 const server = createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]).replace(/^\/carry-on/, '')
   let f = join(site, p)

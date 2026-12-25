@@ -2,7 +2,7 @@
   "id": "/carry-on/parry/",
   "name": "Parry",
   "short_name": "Parry",
-  "description": "Build a beat out of the gaps between their blows. It keeps playing, it keeps cutting, and they will try to break it. Nine duels a night.",
+  "description": "A sword duel you win by building a beat.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

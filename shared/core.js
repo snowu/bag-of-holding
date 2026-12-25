@@ -1,4 +1,4 @@
-// Carry-On shared engine: canvas, loop, input helpers, juice, synth audio,
+// Shared engine: canvas, loop, input helpers, juice, synth audio,
 // seeded RNG, saves, offline service worker and the install button.
 // Every game imports this as ../shared/core.js. No build step, no network.
 
