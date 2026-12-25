@@ -19,10 +19,4 @@ export const GAMES = [
     font: 'Unbounded', weight: 800,
     icon: `<rect width="100" height="100" fill="#10121f"/><g stroke-width="5" fill="none"><path d="M50 14 L78 66 L22 66z" stroke="#7fe3d0"/><path d="M50 26 L82 82 L18 82z" stroke="#ffb86b" opacity=".75"/><path d="M50 40 L74 82 L26 82z" stroke="#ff7ea8" opacity=".9"/></g><circle cx="50" cy="60" r="7" fill="#fff"/>`,
   },
-  {
-    id: 'parry', name: 'Parry', bg: '#160d1f', color: '#ff8a5c', orientation: 'portrait',
-    blurb: 'A sword duel you win by building a beat.',
-    font: 'Pirata One', scale: 1.4,
-    icon: `<rect width="100" height="100" fill="#160d1f"/><circle cx="50" cy="50" r="33" fill="none" stroke="#ff8a5c" stroke-width="6"/><circle cx="50" cy="17" r="8" fill="#ffe6b0"/><circle cx="83" cy="50" r="8" fill="#6fd3ff"/><circle cx="27" cy="74" r="8" fill="#ffe6b0"/><path d="M34 66 L66 34 M34 34 L66 66" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`,
-  },
 ]

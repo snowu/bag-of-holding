@@ -16,9 +16,6 @@ const SCENES = {
   async threefold(p) {
     await p.evaluate((i) => { const L = __three; L.openHour(i); const w = L.G.way; L.choose(w.order[0]); for (const a of w.recs[0]) { if (L.phase !== 'play') break; L.commit(a); L.tick(0.3) } while (L.phase === 'play') { L.commit('w'); L.tick(0.3) } L.tick(3); L.doRewind(); L.tick(2); L.choose(w.order[1]); for (const a of w.recs[1].slice(0, 3)) { L.commit(a); L.tick(0.4) } }, HOURS.findIndex((q) => q.id === 'tower')); await p.waitForTimeout(1500); return [0, 90, 540, 405]
   },
-  async parry(p) {
-    await p.evaluate(() => { __parry.clock = 0; __parry.R = __parry.U.newRun(3, { at: 2, pedals: [], song: [{ loop: [{ c: 1 }, { c: 4 }, { c: 9 }, { c: 12 }] }] }); __parry.begin({ id: 'duo', pedals: [] }); const L = __parry; let c = 0; while (L.t < 14.35 && c < 30) { c += 0.01; L.clock = c; L.update(0.01) } }); await p.waitForTimeout(200); return [0, 30, 540, 405]
-  },
 }
 await Promise.all(Object.entries(SCENES).filter(([id]) => !only || id === only).map(async ([id, set]) => {
   const p = await h.open(id, { width: 540, height: 800 }, { deviceScaleFactor: 2 }), [x, y, width, height] = await set(p)
