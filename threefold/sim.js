@@ -40,35 +40,6 @@ export const GOALS = {
   flame: { name: 'Relay', icon: '🔥', text: 'Carry the flame to the altar. It burns whoever holds it past 3 steps, and no self may hold it twice. Walk into the holder to take it.' },
   boss: { name: 'Boss', icon: '☠', text: '' },
 }
-export const BOONS = [
-  { id: 'dash4', for: 'edge', name: 'Long Edge', text: 'Dash reaches 5 tiles.' },
-  { id: 'cleave', for: 'edge', name: 'Cleave', text: 'Edge strikes and dashes hit for 1 more.' },
-  { id: 'slip', for: 'edge', name: 'Slipstream', text: 'Nothing hurts Edge on a beat it dashes.' },
-  { id: 'pierce', for: 'reach', name: 'Through and Through', text: 'Shots pierce everything in line.' },
-  { id: 'pin', for: 'reach', name: 'Pinned', text: 'Shots daze whatever they hit.' },
-  { id: 'thorns', for: 'ward', name: 'Thorns', text: 'Whatever strikes Ward takes 1.' },
-  { id: 'stout', for: 'ward', name: 'Stout', text: 'Ward has 1 more health.' },
-  { id: 'shove', for: 'ward', name: 'Shoulder', text: 'Ward shoves 2 tiles and always hurts.' },
-  { id: 'bang', for: 'ember', name: 'Big Night', text: 'Charges also blast the diagonals.' },
-  { id: 'cool', for: 'ember', name: 'Cool Ash', text: 'Charges never hurt your own selves.' },
-  { id: 'barb', for: 'hook', name: 'Barbs', text: 'Haul deals 1.' },
-  { id: 'reel', for: 'hook', name: 'Reel In', text: 'Haul at an empty line and it pulls you to the wall instead.' },
-  { id: 'cut', for: 'veil', name: 'Parting Cut', text: 'Swapping with an enemy deals 1.' },
-  { id: 'long', for: 'still', name: 'Long Breath', text: 'Hold lasts 2 beats.' },
-  { id: 'loud', for: 'choir', name: 'Fortissimo', text: 'Encore strikes hit for 1 more.' },
-  { id: 'quick', name: 'Quick Hands', text: 'Every skill recharges 1 beat faster.' },
-  { id: 'beat', name: 'Borrowed Beat', text: 'Every loop is one beat longer.', max: 2 },
-  { id: 'hush', name: 'Hush', text: 'Enemies sleep through the first beat.' },
-  { id: 'last', name: 'Last Words', text: 'A self that falls strikes everything beside it for 1.' },
-  { id: 'loudly', name: 'Resonance', text: 'Chords hit for 1 more.' },
-  { id: 'crowd', name: 'Safe in Company', text: 'Selves sharing a tile cannot be hurt.' },
-  { id: 'elder', name: 'Eldest', text: 'Your first self has 1 more health.' },
-  { id: 'youth', name: 'Youngest', text: 'Your third self strikes for 1 more.' },
-  { id: 'rest', name: 'Catch Your Breath', text: 'Waiting recharges skills by 1 extra beat.' },
-  { id: 'glove', name: 'Oven Glove', text: 'The flame can be held 1 beat longer.' },
-  { id: 'scar', name: 'Head Start', text: 'One enemy in each room starts 1 health down, or gone.' },
-  { id: 'gild', name: 'Gilded Hands', text: 'Every room pays 2 more sand.' },
-]
 export const key = (x, y) => y * N + x
 export const inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N
 export const at = (s, x, y) => (inside(x, y) ? s.g[key(x, y)] : WALL)
@@ -384,7 +355,8 @@ export function drawn(rows, o = {}) {
   const s = blank(o)
   rows.forEach((row, y) => [...row].forEach((q, x) => {
     const k = key(x, y)
-    if (q === '^' || q === 'D') s.h[k] = 1; if (q === 'D') q = 'B'
+    if (q === '^' || q === 'D' || q === 'a') s.h[k] = 1; if (q === 'D') q = 'B'; if (q === 'a') q = 'A'
+    if (q === '!') s.foes.push({ id: s.nid++, k: 'midnight', x, y, hp: o.boss, max: o.boss, face: 2, daze: 0 })
     if (q === '#') s.g[k] = WALL; else if (q === 'o') s.g[k] = PIT; else if (q === '~') s.g[k] = CRACK
     else if (q === 'B') { s.g[k] = BELL; s.bells.push({ x, y, r: -1 }) } else if (q === 'F') s.flame = { x, y, by: -1, had: 0, heat: 0 }; else if (q === 'A') s.altar = [x, y]
     else if (q === 'G' || q === 'H') { s.g[k] = SHUT; s.gates.push({ x, y, g: q === 'G' ? 0 : 1 }) } else if (q === 'g' || q === 'h') s.plates.push({ x, y, g: q === 'g' ? 0 : 1 })
@@ -415,7 +387,8 @@ function score(s, D, last) {
   if (s.goal === 'bells') {
     if (live.length < s.bells.length && !s.bombs.length) v += 20
     let best = 99; const n = s.bells.length, P = PERM[Math.min(3, Math.max(n, s.selves.length))]
-    for (const p of P) { let c = 0; for (let i = 0; i < n; i++) { const b = s.bells[i], u = s.selves[p[i]]; if (last >= 0 && b.r === s.beat) c -= 5; else c += u && u.hp > 0 ? d(u, b.x, b.y) * 2 + (last >= 0 && u.i <= last && s.bells.some((o) => o.r === s.beat) ? 6 : 0) : 12 } best = Math.min(best, c) }
+    for (const p of P) { let c = 0; for (let i = 0; i < n; i++) { const b = s.bells[i], u = s.selves[p[i]]; if (last >= 0 && b.r === s.beat) c -= 5; else if (s.bombs.some((q) => Math.abs(q.x - b.x) + Math.abs(q.y - b.y) <= 1)) c += 1; else c += u && u.hp > 0 ? d(u, b.x, b.y) * 2 + (last >= 0 && u.i <= last && s.bells.some((o) => o.r === s.beat) ? 6 : 0) : 12 } best = Math.min(best, c) }
+    for (const t of s.gates) if (s.g[key(t.x, t.y)] === OPEN) v -= 3
     return v + best
   }
   if (s.goal === 'flame') {

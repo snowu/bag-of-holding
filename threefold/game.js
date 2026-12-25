@@ -1,5 +1,4 @@
 import { $, dailySeed, store, sfx, tone, buzz, offline, installButton, clamp, ease } from '../shared/core.js'
-import { renderMap } from '../shared/map.js'
 import * as T from './sim.js'
 import * as U from './run.js'
 import { makeGfx, hex, LH } from './gfx.js'
@@ -8,10 +7,10 @@ import { every, trouble } from '../shared/core.js'
 
 offline('../')
 installButton($('#install'))
-const save = store('threefold-2'), { N, DIR, ASPECTS, FOES, BOONS, GOALS } = T, { ACTS, KINDS } = U
+const save = store('threefold-2'), { N, DIR, ASPECTS, FOES, GOALS } = T, { ACTS, HOURS } = U
 const TAU = Math.PI * 2, ROMAN = ['I', 'II', 'III']
 
-// R: the climb, saved after every beat. G: the room on screen.
+// R: what is being played (an hour, today's three, or the endless clock), saved after every beat. G: the room on screen.
 let R = null, G = null, now = 0, phase = 'title', anim = null, aimSkill = false, hold = null, note = null, rewind = null, fore = null, replay = null, waitTo = 0
 let gfx, flat = null, solid = null, drops = 0
 const useFlat = (why) => { if (gfx?.flat) return; $('#f').hidden = false; $('#c').style.opacity = 0; swap(flat || (flat = makeFlat($('#f')))); if (why) trouble(null, why) }
@@ -21,10 +20,10 @@ if (save.get('flat', false)) useFlat(); else try { useSolid() } catch (e) { useF
 $('#c').addEventListener('webglcontextlost', (e) => { e.preventDefault(); solid = null; drops++; useFlat('Your phone dropped the 3D picture. Carrying on in the simple view.') })
 $('#c').addEventListener('webglcontextrestored', () => { if (drops < 3 && !save.get('flat', false)) try { useSolid() } catch { useFlat() } })
 let scrub = null, statue = null, demo = null
-const col = (a) => ASPECTS[a].color, S0 = () => ACTS[R ? R.act : 0]
-const candles = (n) => (n > 0 ? '🕯️'.repeat(n) : 'no candles left')
+const col = (a) => ASPECTS[a].color, solved = () => save.get('solved', {})
+const candles = (n) => (n > 0 ? '🕯️'.repeat(n) : 'no light')
 
-// ---------- rooms, built ahead while you look at the map ----------
+// ---------- rooms, built ahead while you play the one before ----------
 let worker = null, busy = null, queue = [], jid = 0
 const built = new Map()
 function pump() { if (busy || !queue.length) return; busy = queue.shift(); worker.postMessage({ id: busy.id, spec: busy.spec }) }
@@ -35,42 +34,38 @@ function order(spec, urgent) {
   const p = new Promise((res) => { const j = { id: ++jid, spec, k, res }; urgent ? queue.unshift(j) : queue.push(j) }); built.set(k, p); pump(); return p
 }
 
-// ---------- the climb ----------
-const keep = () => { if (R && !R.lesson) save.set('run', R) }
-function newRun(crew, lateN, daily) {
-  const seed = daily ? dailySeed(31) : (Math.random() * 2 ** 31) | 0
-  R = { v: 2, seed, daily, late: lateN, act: 0, crew: [...crew], up: {}, taken: [], candles: lateN >= 2 ? 3 : 4, sand: 0, rooms: 0, par: 0, chords: 0, kin: 0, stage: 'map', path: [], at: { layer: -1, i: 0 } }
-  R.map = U.newMap(seed); meet(crew); queue = []; built.clear(); mapView()
+// ---------- choosing a room ----------
+const keep = () => { if (R) { save.set('at-' + R.mode, R); save.set('last', R.mode) } }
+const drop = () => { if (R) { save.del('at-' + R.mode); save.del('last') } }
+const today = () => dailySeed(31)
+function openHour(i) {
+  const old = save.get('at-hours', null); if (old?.i === i && old.room) { R = old; return resumeRoom() }
+  const H = HOURS[i]; R = { mode: 'hours', i, act: (i / 8) | 0, crew: H.crew }
+  R.room = { room: T.pack(U.roomOf(H)), way: U.wayOf(i), order: [], recs: [], cur: null, tries: 0 }; keep(); enter()
 }
-const meet = (l) => save.set('met', [...new Set([...save.get('met', U.BASE), ...l])])
-function mapView() {
-  R.stage = 'map'; keep(); phase = 'map'; G = null; hide(); bar()
-  $('#map-title').textContent = `${ROMAN[R.act]} · ${S0().name}`; $('#map-text').textContent = `${candles(R.candles)}  ⏳ ${R.sand}`
-  const kinds = {}; for (const k in KINDS) kinds[k] = KINDS[k]
-  renderMap($('#map-host'), R.map, R.at, kinds, pickNode, R.path)
-  $('#map-crew').innerHTML = R.crew.map((a) => `<b style="color:${col(a)}">${ASPECTS[a].name}</b>`).join(' · ') + (R.taken.length ? `<br>${R.taken.join(' · ')}` : '') + `<br>${Object.values(KINDS).filter((k) => k.prize).map((k) => `${k.icon} ${k.prize}`).join(' · ')}`
-  $('#map').hidden = false; const o = $('#map-host .open'); o?.scrollIntoView({ block: 'center' })
-  R.map[R.at.layer + 1].forEach((n, i) => { if ((R.at.layer < 0 || R.map[R.at.layer][R.at.i].next.includes(i)) && n.type !== 'shop' && n.type !== 'story') order(U.specOf(R, R.at.layer + 1, i, n.type)) })
+function openDaily() {
+  const old = save.get('at-daily', null); if (old?.seed === today()) { R = old; return R.room ? resumeRoom() : nextRoom() }
+  R = { mode: 'daily', seed: today(), n: 0, tries: 0, act: 0, crew: [] }; nextRoom()
 }
+function newEndless(seed) { R = { mode: 'endless', seed: seed ?? (Math.random() * 2 ** 31) | 0, n: 0, lives: U.LIVES, sharp: 0, won: 0, act: 0, crew: [] }; nextRoom() }
+function openEndless() { const old = save.get('at-endless', null); if (!old) return newEndless(); R = old; R.room ? resumeRoom() : nextRoom() }
+function resumeRoom() { enter(); if (phase === 'choose' && G.order.length >= G.max) failed() }
 let going = null
-async function pickNode(layer, i) {
-  if (phase !== 'map') return
-  const type = R.map[layer][i].type; sfx.click(); R.at = { layer, i }; R.path[layer] = i
-  if (type === 'shop') { R.stage = 'shop'; R.stock = null; return shop() }
-  if (type === 'story') { R.stage = 'story'; R.tale = U.tale(R); return landing() }
-  phase = 'winding'; const my = (going = {}), spec = U.specOf(R, layer, i, type)
-  show('Winding the clock', 'Something on the other side is getting into position.', [])
-  const b = await order(spec, true); if (going !== my) return
-  R.stage = 'room'; R.room = { type, room: b.room, way: b.way, order: [], recs: [], cur: null }; keep(); enter()
+async function nextRoom() { // the daily and the endless clock: rooms the solver has just beaten
+  const my = (going = {}), spec = U.specOf(R.seed, R.n, R.mode === 'daily'); phase = 'winding'; R.room = null; G = null; keep(); bar()
+  show(R.mode === 'daily' ? `Today, ${R.n + 1} of 3` : `Room ${R.n + 1}`, 'Winding the clock. Something on the other side is getting into position.', [{ html: '<b>Never mind</b>Back to the title.', on: title }])
+  const b = await order(spec, true); if (going !== my || phase !== 'winding') return
+  R.act = spec.act; R.crew = spec.roster; R.room = { room: b.room, way: b.way, order: [], recs: [], cur: null, tries: 0 }; keep(); enter(); ahead()
 }
+const ahead = () => { if (R.mode !== 'daily' || R.n < 2) order(U.specOf(R.seed, R.n + 1, R.mode === 'daily')) }
 function enter() { // from R.room, which may be half played
-  const q = R.room; G = { type: q.type, room: T.unpack(q.room), way: q.way, order: [...q.order], recs: q.recs.map((r) => [...r]), cur: null, seenAt: now }
+  const q = R.room; G = { max: R.crew.length > 2 ? 3 : R.crew.length, room: T.unpack(q.room), way: q.way, order: [...q.order], recs: q.recs.map((r) => [...r]), cur: null, seenAt: now }
   G.T = G.room.T; hide(); anim = null; replay = null; phase = 'choose'; G.view = bare()
   if (q.cur) { start(q.cur.a, q.cur.i); for (const a of q.cur.rec) push(a); G.view = top(); if (top().beat >= G.T) phase = 'ended'; look(); bar(); return }
   bar(); intro()
 }
 function intro() {
-  if (R.lesson != null) return say(U.LESSONS[R.lesson].say, 99)
+  if (R.mode === 'hours') { const H = HOURS[R.i]; return say(G.order.length ? H.then || H.hint : H.say || H.hint, 99) }
   const goal = G.room.goal, g = GOALS[goal], boss = G.room.foes.find((f) => FOES[f.k].boss)
   if (boss) return say(`${FOES[boss.k].name}. ${FOES[boss.k].text}`, 9)
   if (goal !== 'slay' && !save.get('goal-' + goal, false)) { save.set('goal-' + goal, true); return say(`${g.name}. ${g.text}`, 12) }
@@ -87,7 +82,7 @@ function choose(a) {
   scrub = null
   if (phase !== 'choose' || G.order.includes(a)) return
   start(a, G.order.length); voice(a, 0); look(); bar(); store2()
-  const L = R.lesson != null && U.LESSONS[R.lesson]; say(L ? (G.order.length ? L.then : L.say) : `${ASPECTS[a].skill}: ${ASPECTS[a].text}`, L ? 99 : 5)
+  const H = R.mode === 'hours' && HOURS[R.i]; say(H && H.say ? (G.order.length ? H.then : H.say) : `${ASPECTS[a].skill}: ${ASPECTS[a].text}`, H && H.say ? 99 : 6)
 }
 const actsAt = (b, mine) => { const l = G.recs.map((r) => r[b] || 'w'); l[G.cur.i] = mine; return l }
 function push(a) { const from = top(), s = T.clone(from), ev = T.beat(s, actsAt(from.beat, a)); G.cur.rec.push(a); G.cur.hist.push({ s, ev }); return { a: from, b: s, ev } }
@@ -111,7 +106,7 @@ function actionFor(x, y) {
   return A.dirs && ready && (T.foeAt(top(), x, y) || (u.a === 'reach' && c === T.BELL)) ? 's' + d : null
 }
 function commit(a) {
-  if (anim) land()
+  if (anim) { land(); if (anim) return } // landing may already have played this beat for a self that fell
   if (phase !== 'play') return
   const m = push(a); aimSkill = false; fore = null; scrub = null
   if (m.ev.some((v) => v.t === 'high' && v.i === G.cur.i)) say('Too high alone. It climbs only if another of you shares its tile on this beat. A later loop could.', 5)
@@ -127,7 +122,7 @@ function undo(to) {
   scrub = null; if (anim) land()
   if (!G?.cur || anim || !['play', 'ended'].includes(phase)) return
   waitTo = 0
-  if (!G.cur.rec.length) { if (G.order.length >= 3 || G.cur.i < G.order.length) return; G.cur = null; phase = 'choose'; G.view = bare(); look(); bar(); store2(); return }
+  if (!G.cur.rec.length) { if (G.order.length >= G.max || G.cur.i < G.order.length) return; G.cur = null; phase = 'choose'; G.view = bare(); look(); bar(); store2(); return }
   do { G.cur.rec.pop(); G.cur.hist.pop() } while (G.cur.rec.length && (to != null ? G.cur.rec.length > to : me().hp <= 0))
   G.view = top(); phase = 'play'; tone({ type: 'sine', f: 700, f2: 350, d: 0.12, v: 0.12 }); look(); bar(); store2()
 }
@@ -139,7 +134,7 @@ function settle() {
   if (waitTo > s.beat) { commit('w'); return }
   look(); bar()
 }
-const lastLoop = () => G.cur.i < G.order.length || G.order.length + 1 >= Math.min(3, R.crew.length)
+const lastLoop = () => G.cur.i < G.order.length || G.order.length + 1 >= G.max
 function doRewind() {
   if (phase !== 'ended') return
   scrub = null; rewind = { hist: G.cur.hist.map((h) => h.s), t0: now, dur: 0.055 * G.cur.hist.length + 0.35 }; phase = 'rewind'; bar(); whoosh()
@@ -147,40 +142,41 @@ function doRewind() {
 function whoosh() { for (let i = 0; i < 9; i++) tone({ type: 'sine', f: 900 - i * 80, f2: 400 - i * 20, d: 0.09, v: 0.1, delay: i * 0.06 }); tone({ noise: true, f: 400, f2: 5000, d: 0.7, v: 0.16, filter: 'bandpass', q: 3 }); buzz(40) }
 function endRewind() {
   rewind = null; const spent = lastLoop(); G.order[G.cur.i] = G.cur.a; G.recs[G.cur.i] = G.cur.rec; G.cur = null; G.view = bare(); fore = null
-  phase = spent ? 'failed' : 'choose'; store2(); bar(); if (spent) failed(); else if (R.lesson == null) say('Who helps?', 3)
+  phase = spent ? 'failed' : 'choose'; store2(); bar(); if (spent) failed(); else { const H = R.mode === 'hours' && HOURS[R.i]; say(H ? H.then || H.hint : 'Who helps?', H ? 99 : 3) }
 }
 
 // ---------- out of loops ----------
+const wipe = () => { G.order = []; G.recs = []; G.view = bare(); phase = 'choose'; fore = null; intro(); bar(); store2() }
 function failed() {
-  phase = 'failed'; bar()
-  if (R.lesson != null) { G.order = []; G.recs = []; G.view = bare(); phase = 'choose'; say('Not quite. Have the whole minute again. ' + U.LESSONS[R.lesson].say, 99); return bar() }
-  if (R.candles <= 0) return over(false)
-  const pay = (f) => () => { R.candles--; tone({ type: 'sine', f: 300, f2: 90, d: 0.5, v: 0.2 }); hide(); f() }
-  show('Out of loops', `Burn a candle for another go? ${candles(R.candles)}`, [
-    ...G.order.map((a, i) => ({ html: `<b>Relive <span style="color:${col(a)}">${ASPECTS[a].name}</span></b>Play this one again. The other two keep their loops.`, on: pay(() => { start(a, i); say(`${ASPECTS[a].name}, once more.`, 3); look(); bar(); store2() }) })),
-    { html: '<b>Wipe the minute clean</b>Three fresh loops, any selves you like.', on: pay(() => { G.order = []; G.recs = []; G.view = bare(); phase = 'choose'; bar(); store2() }) },
-    ...(G.way && G.way.selves > 1 ? [{ html: `<b>Ask the tower to go first</b>It plays its own <span style="color:${col(G.way.order[0])}">${ASPECTS[G.way.order[0]].name}</span>. You play the rest.`, on: pay(() => { G.order = [G.way.order[0]]; G.recs = [[...G.way.recs[0]]]; G.view = bare(); phase = 'choose'; say('One loop is already in there. Work out what it is for.', 6); bar(); store2() }) }] : []),
-    ...(G.way ? [{ html: '<b>Watch the tower solve it</b>Then move on, without the prize.', on: pay(watch) }] : []),
+  phase = 'failed'; bar(); const free = R.mode !== 'endless', w = G.way
+  if (!free && R.lives <= 0) return over()
+  const go = (f) => () => { R.room.tries++; if (R.mode === 'daily') R.tries++; if (!free) { R.lives--; tone({ type: 'sine', f: 300, f2: 90, d: 0.5, v: 0.2 }) } hide(); f(); keep() }
+  show('Time is up', free ? 'Keep what worked. Change one of you, or start again.' : `Another go costs a light. ${candles(R.lives)}`, [
+    ...G.order.map((a, i) => ({ html: `<b>Relive <span style="color:${col(a)}">${ASPECTS[a].name}</span></b>Play this one again. ${G.max > 2 ? 'The others keep their loops.' : 'The other keeps its loop.'}`, on: go(() => { start(a, i); say(`${ASPECTS[a].name}, once more.`, 3); look(); bar(); store2() }) })),
+    { html: '<b>Start the minute over</b>Fresh loops for everyone.', on: go(wipe) },
+    ...(w && w.selves > 1 ? [{ html: `<b>A hint</b>The tower plays its own <span style="color:${col(w.order[0])}">${ASPECTS[w.order[0]].name}</span>. Work out what it is for.`, on: go(() => { R.room.hint = true; G.order = [w.order[0]]; G.recs = [[...w.recs[0]]]; G.view = bare(); phase = 'choose'; say('One loop is already in there. Work out what it is for.', 8); bar(); store2() }) }] : []),
+    ...(w ? [{ html: `<b>Show me</b>Watch the tower do it${free ? '. The room stays unsolved' : ', then move on'}.`, on: go(watch) }] : []),
+    { html: '<b>Leave it for now</b>It will be here when you come back.', on: () => (R.mode === 'hours' ? hours() : title()) },
   ])
 }
 function watch() {
   const w = G.way; G.order = [...w.order]; G.recs = w.recs.map((r) => [...r]); G.cur = null; const s = bare(), h = [{ s, ev: [] }]
   let q = s; while (!T.won(q) && q.beat < G.T) { const n = T.clone(q), ev = T.beat(n, G.recs.map((r) => r[q.beat] || 'w')); h.push({ s: n, ev }); q = n }
-  R.stage = 'skip'; R.room = null; keep(); startReplay(h, 0.5, () => { nextStop() }, 'The tower’s way')
+  if (R.mode === 'endless') { R.n++; R.room = null; keep(); return startReplay(h, 0.5, nextRoom, 'The tower’s way') }
+  R.room.order = []; R.room.recs = []; R.room.cur = null; R.room.hint = true; keep(); startReplay(h, 0.5, wipe, 'The tower’s way')
 }
 
 // ---------- won: the whole minute, at full speed ----------
 function win() {
-  phase = 'won'; waitTo = 0; bar(); fore = null; const last = top(), used = G.cur.i < G.order.length ? G.order.length : G.order.length + 1, h = G.cur.hist, L = R.lesson
-  if (L == null) {
-    const all = last.selves.every((u) => u.hp > 0), par = G.way ? G.way.selves : 3, left = G.T - last.beat, ch = Math.min(4, last.chords), good = used <= par, sand = 3 + left + ch + (good ? 3 : 0) + (all && used > 1 ? 2 : 0) + (R.up.gild ? 2 : 0) + (G.type === 'elite' ? 8 : 0)
-    if (all) R.kin = (R.kin || 0) + 1; R.rooms++; R.chords += last.chords; if (good) R.par++; R.sand += sand; R.stage = 'prize'; R.won = { type: G.type, good, used, par, left, ch, sand, all: all && used > 1 }; R.room = null
-    save.set('best', Math.max(save.get('best', 0), R.act * U.LAYERS + R.at.layer + 1)); keep()
-  }
+  phase = 'won'; waitTo = 0; bar(); fore = null; const last = top(), h = G.cur.hist, o = [...G.order], q = G.recs.map((x) => [...x]); o[G.cur.i] = G.cur.a; q[G.cur.i] = [...G.cur.rec]
+  const used = o.length, par = G.way ? G.way.beats : last.beat, W = { beats: last.beat, par, used, hint: !!R.room.hint, sharp: last.beat <= par && !R.room.hint }
+  if (R.mode === 'hours') { const all = solved(), id = HOURS[R.i].id, old = all[id]; W.first = !old; W.before = old?.b; all[id] = { b: Math.min(old?.b ?? 99, last.beat), s: (old?.s || W.sharp) ? 1 : 0 }; save.set('solved', all) }
+  else { R.n++; if (W.sharp) R.sharp = (R.sharp || 0) + 1; if (R.mode === 'endless') { R.won++; save.set('far', Math.max(save.get('far', 0), R.won)) } }
+  R.room = null; R.done = W; keep()
+  if (R.mode === 'daily' && R.n === 3) { save.set('days', Object.fromEntries([...Object.entries(save.get('days', {})), [R.seed, { t: R.tries, s: R.sharp || 0 }]].slice(-60))); drop() }
   sfx.win(); gfx.cam.shake = 0.14
-  const o = [...G.order], q = G.recs.map((x) => [...x]); o[G.cur.i] = G.cur.a; q[G.cur.i] = [...G.cur.rec]
-  if (L == null && used > 1) save.set('kept', [{ r: T.pack(G.room), o, q, a: R.act, n: `${S0().name} · ${KINDS[G.type].name}` }, ...save.get('kept', [])].slice(0, 12))
-  setTimeout(() => { if (phase === 'won') startReplay(h, 0.19, () => carve(h, L != null ? nextLesson : prize), used > 1 ? 'All at once' : '') }, 700)
+  if (used > 1) save.set('kept', [{ r: T.pack(G.room), o, q, a: R.act, n: R.mode === 'hours' ? HOURS[R.i].name : R.mode === 'daily' ? `Daily room ${R.n}` : `Endless room ${R.n}` }, ...save.get('kept', [])].slice(0, 12))
+  setTimeout(() => { if (phase === 'won') startReplay(h, 0.19, () => carve(h, after), used > 1 ? 'All at once' : '') }, 700)
 }
 function startReplay(h, dur, then, title) { whoosh(); scrub = null; phase = 'replay'; bar(); replay = { h, k: 0, dur, then, title, at: now + 0.45, end: 0 }; G.view = h[0].s; anim = null; note = null }
 function replayStep() {
@@ -193,44 +189,39 @@ function skipReplay() { const f = replay.then; replay = null; anim = null; f() }
 // The minute you just made, standing up: time is height.
 function carve(h, then) { if (h.at(-1).s.selves.length < 2) return then(); phase = 'statue'; statue = { h: h.map((q) => q.s || q), t0: now, then, yaw: 0.5, spin: 0.35 }; G.view = statue.h.at(-1); bar(); [262, 330, 392, 523, 659].forEach((f, i) => tone({ type: 'sine', f, d: 1.6, v: 0.09, delay: i * 0.22 })) }
 function uncarve() { const f = statue.then; statue = null; if (f) f() }
-function landing() { phase = 'story'; G = null; bar(); keep(); const t = U.TALES.find((q) => q.id === R.tale); show(t.title, t.text, t.opts.map((o) => ({ html: `<b>${o.name}</b>${o.note || ''}`, off: o.can && !o.can(R), on: () => { const s = o.do(R); R.stage = 'skip'; keep(); sfx.pickup(); show(t.title, s, [{ html: '<b>Climb on</b>', on: nextStop }]) } }))) }
-function summit() { phase = 'summit'; R.stage = 'summit'; G = null; bar(); keep(); const E = U.ENDINGS, ok = (R.kin || 0) >= U.KIN; show('One second to midnight', 'The last keeper has stopped. The hand is in front of you, and it is only a hand. It would move if you pushed it.', [{ html: `<b>${E.strike.name}</b>That is what you came for.`, on: () => over('strike') }, { html: `<b>${E.keep.name}</b>Nobody would ever know.`, on: () => over('keep') }, { html: `<b>${E.three.name}</b>${ok ? 'All of you. You have looked after each other this far.' : 'They do not trust you enough. Bring every self out of a room alive, and be kind on the landings.'}`, off: !ok, on: () => over('three') }]) }
-function prize() {
-  const w = R.won, done = () => { R.won = null; nextStop() }
-  const line = `⏳ +${w.sand}: ${w.left} ${w.left === 1 ? 'beat' : 'beats'} to spare${w.ch ? `, ${w.ch} ${w.ch === 1 ? 'chord' : 'chords'}` : ''}${w.used < w.par ? `, and ${w.used} ${w.used === 1 ? 'self' : 'selves'} where the tower needed ${w.par}` : w.good ? `, and only ${w.used} ${w.used === 1 ? 'self' : 'selves'}, like the tower` : `. The tower did it with ${w.par}`}.${w.all ? ' Every one of you walked out.' : ''}`
-  phase = 'prize'; bar()
-  if (w.type === 'flame') { if (R.candles < 6) { R.candles++; return show('The altar is lit', line, [{ html: `<b>${candles(R.candles)}</b>You take a light from it.`, on: done }]) } R.sand += 6; return show('The altar is lit', line, [{ html: '<b>⏳ 6 more sand</b>You cannot carry another candle.', on: done }]) }
-  const o = w.type === 'bells' && R.crew.length < 5 ? U.strangers(R, 2, 5) : []
-  if (o.length) return show('Somebody heard the bells', line, [...o.map((a) => ({ html: selfCard(a), on: () => { R.crew.push(a); meet([a]); sfx.power(); done() } })), { html: '<b>Just the sand</b>⏳ 5 more, and the crew you have.', on: () => { R.sand += 5; done() } }])
-  if (w.type === 'boss' && !w.paid) { w.paid = true; if (R.candles < 6) R.candles++; if (R.act === 2) { R.won = null; return summit() } }
-  show(w.type === 'boss' ? 'The keeper stops. +1 candle' : 'Room cleared', line, U.offers(R, w.good ? 4 : 3, 1).map((b) => ({ html: boonCard(b), on: () => { take(b); done() } })))
+// What the last room came to, and where to go next.
+function after() {
+  const W = R.done, n = (k) => `${k} ${k === 1 ? 'beat' : 'beats'}`, all = solved(); phase = 'after'; bar()
+  const line = `${n(W.beats)}. ${W.beats < W.par ? `The tower needed ${W.par}. You are better at this than it is. ★` : W.sharp ? 'Nobody does it faster. ★' : W.hint ? 'With a hint, so no star this time.' : `The tower does it in ${W.par}. Match it for a ★.`}`
+  if (R.mode === 'hours') {
+    const i = R.i, next = HOURS.findIndex((H, j) => j > i && !all[H.id] && U.isOpen(j, all)), nx = next < 0 ? HOURS.findIndex((H) => !all[H.id]) : next, end = nx < 0 && W.first
+    return show(end ? 'Midnight, at last' : HOURS[i].name, end ? 'The hand falls and the bell rings. Somewhere below, a city that has waited all night breathes out. For a moment there are three of you on the landing. ' + line : line, [
+      ...(nx >= 0 ? [{ html: `<b>Next: ${HOURS[nx].name}</b>${nx % 8 === 0 && W.first ? ACTS[nx / 8 | 0].line : HOURS[nx].crew.map((a) => ASPECTS[a].name).join(' and ')}`, on: () => openHour(nx) }] : []),
+      ...(W.sharp ? [] : [{ html: '<b>Again, faster</b>Same room, clean minute.', on: () => openHour(i) }]),
+      { html: `<b>All the rooms</b>${Object.keys(all).length} of ${HOURS.length} solved`, on: hours } ])
+  }
+  if (R.mode === 'daily') {
+    if (R.n < 3) return show(`Today, ${R.n} of 3`, line, [{ html: '<b>Next room</b>', on: nextRoom }, { html: '<b>Later</b>It keeps until midnight. The real one.', on: title }])
+    return show('That was today', `${line} Three rooms, ${R.tries ? `${R.tries} extra ${R.tries === 1 ? 'try' : 'tries'}` : 'no second tries'}, ${R.sharp || 0} ★. Three new ones tomorrow.`, [{ html: '<b>Done</b>', on: title }])
+  }
+  show(`${R.won} ${R.won === 1 ? 'room' : 'rooms'}`, `${line} ${candles(R.lives)}`, [{ html: '<b>Next room</b>', on: nextRoom }, { html: '<b>Rest here</b>The run is saved.', on: title }])
 }
-const selfCard = (a) => `<b style="color:${col(a)}">${ASPECTS[a].name}</b>${ASPECTS[a].skill}. ${ASPECTS[a].text}`
-const boonCard = (b, cost) => `<b>${b.for ? `<span class="dot" style="background:${col(b.for)}"></span>` : ''}${b.name}<i style="color:${b.for ? col(b.for) : '#aaa'}">${cost ? `⏳ ${cost}` : b.for ? ASPECTS[b.for].name : 'all'}</i></b>${b.text}`
-function take(b) { R.up[b.id] = (R.up[b.id] || 0) + 1; R.taken.push(b.name); sfx.power() }
-function nextStop() {
-  if (R.at.layer === U.LAYERS - 1) { if (R.act === 2) return summit(); R.act++; R.map = U.newMap(R.seed + R.act * 4243); R.at = { layer: -1, i: 0 }; R.path = []; sfx.power(); mapView(); $('#map-text').textContent += ` · ${S0().line}`; return }
-  mapView()
-}
-function shop() {
-  phase = 'shop'; G = null; bar(); if (!R.stock) R.stock = [...U.offers(R, 3, 9).map((b) => ({ b: b.id, c: 9 })), { candle: 1, c: 8 }, ...(R.crew.length < 5 ? U.strangers(R, 1, 8).map((a) => ({ a, c: 10 })) : [])]; keep()
-  show('The Winder', `“Everything here runs down. I sell the opposite.” ⏳ ${R.sand} · ${candles(R.candles)}`, [...R.stock.map((o) => {
-    const html = o.b ? boonCard(BOONS.find((b) => b.id === o.b), o.c) : o.a ? selfCard(o.a).replace('</b>', `<i>⏳ ${o.c}</i></b>`) : `<b>A candle<i>⏳ ${o.c}</i></b>One more chance to relive a loop.`
-    return { html, off: R.sand < o.c || (o.candle && R.candles >= 6), on: () => { R.sand -= o.c; if (o.b) take(BOONS.find((b) => b.id === o.b)); else if (o.a) { R.crew.push(o.a); meet([o.a]); sfx.power() } else { R.candles++; sfx.pickup() } R.stock.splice(R.stock.indexOf(o), 1); shop() } }
-  }), { html: '<b>Climb on</b>', on: () => { R.stock = null; nextStop() } }])
-}
-function over(win) {
-  phase = 'over'; G = null; save.del('run'); bar(); if (win) { save.set('wins', save.get('wins', 0) + 1); if (!R.daily) save.set('late', Math.max(save.get('late', 0), Math.min(U.LATE.length, R.late + 1))); sfx.win() } else sfx.lose()
-  if (win) save.set('ends', [...new Set([...save.get('ends', []), win])])
-  $('#over-title').textContent = win ? U.ENDINGS[win].title : 'No light left'
-  $('#over-text').innerHTML = `${win ? U.ENDINGS[win].text : `The stairs go dark in ${ACTS[R.act].name}. The minute goes round without you.`}<br><br>${R.rooms} rooms · ${R.par} solved as well as the tower · ${R.chords} chords${win ? ` · ending ${save.get('ends', []).length} of 3` : ''}${R.taken.length ? '<br>' + R.taken.join(' · ') : ''}${win && !R.daily && R.late < U.LATE.length ? `<br><br>Late hour ${R.late + 1} is open: ${U.LATE[R.late]}` : ''}`
+function over() {
+  phase = 'over'; const n = R.won, best = save.get('far', 0); G = null; drop(); bar(); sfx.lose()
+  $('#over-title').textContent = 'No light left'; $('#over-text').textContent = `${n ? `You kept the clock going for ${n} ${n === 1 ? 'room' : 'rooms'}, ${R.sharp || 0} ★.` : 'The first room was one too many. It happens to the best of you.'}${n && n >= best ? ' Your furthest yet.' : best ? ` Your furthest is ${best}.` : ''}`
   hide(); $('#over').hidden = false
 }
-
-// ---------- lessons ----------
-function teach(i) { R = { lesson: i, act: 0, crew: U.LESSONS[i].crew, up: {}, candles: 0, sand: 0 }; const room = U.lesson(i); R.room = { type: 'hunt', room: T.pack(room), way: null, order: [], recs: [], cur: null }; enter() }
-function nextLesson() { if (R.lesson + 1 < U.LESSONS.length) return teach(R.lesson + 1); endLessons() }
-function endLessons() { save.set('taught', true); G = null; R = null; crew() }
+const mark = (q) => (q ? (q.s ? '★' : '✓') : '')
+function hours() {
+  phase = 'hours'; going = null; G = null; R = null; statue = null; replay = null; scrub = null; hide(); bar(); const all = solved(), h = $('#hours-list'), n = Object.keys(all).length, st = Object.values(all).filter((q) => q.s).length
+  $('#hours-text').textContent = `${n} of ${HOURS.length} solved · ${st} ★`; h.innerHTML = ''
+  HOURS.forEach((H, i) => {
+    if (i % 8 === 0) { const t = document.createElement('h3'); t.textContent = ACTS[i / 8].name; h.appendChild(t) }
+    const b = document.createElement('button'), ok = all[H.id] || U.isOpen(i, all); b.disabled = !ok; b.className = all[H.id] ? 'done' : ''
+    b.innerHTML = `<i>${mark(all[H.id])}</i><b>${ok ? H.name : '· · ·'}</b><span>${ok ? GOALS[H.goal].icon : ''} ${ok ? H.crew.map((a) => `<u style="background:${col(a)}"></u>`).join('') : ''}${all[H.id] ? ` best ${all[H.id].b}` : ''}</span>`; b.onclick = () => { sfx.click(); openHour(i) }; h.appendChild(b)
+  })
+  $('#hours').hidden = false; const f = [...h.querySelectorAll('button')].find((b) => !b.className && !b.disabled); f?.scrollIntoView({ block: 'center' })
+}
 
 // ---------- DOM ----------
 function hide() { for (const o of document.querySelectorAll('.overlay')) o.hidden = true }
@@ -243,7 +234,7 @@ function show(title, text, list) {
 function bar() {
   const h = $('#bar'); h.innerHTML = ''; h.hidden = !['choose', 'play', 'ended'].includes(phase)
   const add = (html, on, cls = '', c, dis) => { const b = document.createElement('button'); b.innerHTML = html; b.className = cls; if (c) b.style.setProperty('--c', c); b.disabled = !!dis; b.onclick = on; h.appendChild(b); return b }
-  if (phase === 'choose') { for (const a of R.crew) if (!G.order.includes(a)) add(`<b>${ASPECTS[a].name}</b><small>${ASPECTS[a].skill}</small>`, () => choose(a), 'self', col(a)); if (R.lesson != null) add('Skip<small>lessons</small>', endLessons) }
+  if (phase === 'choose') { for (const a of R.crew) if (!G.order.includes(a)) add(`<b>${ASPECTS[a].name}</b><small>${ASPECTS[a].skill}</small>`, () => choose(a), 'self', col(a)); if (G.order.length) add('Restart<small>the minute</small>', wipe); add('Leave<small>it is saved</small>', () => (R.mode === 'hours' ? hours() : title())) }
   if (phase === 'play') {
     const u = me(), A = ASPECTS[u.a], ready = u.cd <= 1
     add('Undo', () => undo(), '', null, !G.cur.rec.length && G.cur.i < G.order.length)
@@ -251,7 +242,7 @@ function bar() {
     const w = add('Wait<small>hold: to the end</small>', () => { if (!w.held) commit('w') }); let t; w.onpointerdown = () => { w.held = false; t = setTimeout(() => { if (phase !== 'play' || anim) return; w.held = true; waitTo = G.T; commit('w') }, 420) }; w.onpointerup = w.onpointerleave = () => clearTimeout(t)
   }
   if (phase === 'gallery') { h.hidden = false; const l = save.get('kept', []); add('◀', () => gallery((statue.i + l.length - 1) % l.length), '', null, l.length < 2); add('Play it', () => { const h2 = statue.h, i = statue.i; statue = null; startReplay(h2.map((q, k) => ({ s: q, ev: k ? T.beat(T.clone(h2[k - 1]), l[i].q.map((x) => x[k - 1] || 'w')) : [] })), 0.24, () => gallery(i), 'All at once') }, 'go'); add('▶', () => gallery((statue.i + 1) % l.length), '', null, l.length < 2); add('Close', title) }
-  if (phase === 'ended') { add('Undo<small>take back a beat</small>', () => undo()); add(lastLoop() ? 'Out of loops<small>burn a candle?</small>' : 'Rewind<small>send someone to help</small>', doRewind, 'go') }
+  if (phase === 'ended') { add('Undo<small>take back a beat</small>', () => undo()); add(lastLoop() ? 'Rewind<small>and think again</small>' : 'Rewind<small>send someone to help</small>', doRewind, 'go') }
 }
 
 // ---------- the stage ----------
@@ -300,7 +291,7 @@ const loopOn = (x, y, z, R, w, c, a, o) => { const p = []; for (let i = 0; i <= 
 const FACE = [Math.PI, Math.PI / 2, 0, -Math.PI / 2]
 function turnTo(id, want, dt) { let y = yaws.get(id); if (y == null) y = want; let d = (want - y) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; y += d * Math.min(1, dt * 16); yaws.set(id, y); return y }
 // A demonstration for the title screen, solved on the spot like any other room.
-function act0() { const room = U.lesson(2), w = T.solve(room, ['edge', 'reach'], 60, 3), s = T.clone(room); for (const a of w.order) T.addSelf(s, a); const h = [{ s, ev: [] }]; while (!T.won(h.at(-1).s)) { const n = T.clone(h.at(-1).s), ev = T.beat(n, w.recs.map((r) => r[n.beat] || 'w')); h.push({ s: n, ev }) } return { h, T: room.T, act: 0 } }
+function act0() { const w = U.wayOf(2), s = U.roomOf(HOURS[2]); for (const a of w.order) T.addSelf(s, a); const h = [{ s, ev: [] }]; while (!T.won(h.at(-1).s)) { const n = T.clone(h.at(-1).s), ev = T.beat(n, w.recs.map((r) => r[n.beat] || 'w')); h.push({ s: n, ev }) } return { h, T: s.T, act: 0 } }
 function scene() { // which two moments are on stage, and how far between them
   if (!G) { if (phase !== 'title' || !demo) return null; const n = demo.h.length, q = (now * 1.15) % (n + 2.4) - 1, k = clamp(Math.floor(q), 0, n - 2), t = clamp(q - k, 0, 1); return { A: demo.h[k].s, B: demo.h[k + 1].s, t: clamp(t * 1.6, 0, 1), ev: demo.h[k + 1].ev, T: demo.T, act: 0 } }
   const o = { A: G.view, B: G.view, t: 1, ev: null, T: G.T, act: G.act ?? R?.act ?? 0 }
@@ -400,7 +391,7 @@ function marks({ B, t, back }) {
   for (let d = 0; d < 4; d++) for (let k = 1; k <= (aimSkill && M.dirs ? 7 : 1); k++) {
     const x = u.x + DIR[d][0] * k, y = u.y + DIR[d][1] * k, q = T.at(B, x, y), steep = T.hi(B, x, y) > H; if (q === T.WALL || (q === T.PIT && !aimSkill) || (q === T.SHUT && aimSkill)) break
     if (q !== T.PIT) { const boost = T.hi(B, x, y) > T.hi(B, u.x, u.y); frameOn(x, y, 0.43, steep ? [.6, .62, .7] : boost ? GOLD : c, steep ? 0.35 : aimSkill ? 0.9 : 0.55, boost && !steep ? 0.05 : 0.03, boost && !steep ? { add: true } : {}) }
-    if (steep || q === T.BELL || (aimSkill && ((T.foeAt(B, x, y) && u.a !== 'edge') || (u.a === 'edge' && k >= (R.up.dash4 ? 5 : 3))))) break
+    if (steep || q === T.BELL || (aimSkill && ((T.foeAt(B, x, y) && u.a !== 'edge') || (u.a === 'edge' && k >= (G.room.up.dash4 ? 5 : 3))))) break
   }
 }
 function statueDraw() { // each self a strand, time running upward
@@ -431,11 +422,12 @@ function over2d(Q) {
   hud(Q)
 }
 function hud(Q) {
-  const c = cx, goal = GOALS[G.room.goal], boss = G.room.foes.find((f) => FOES[f.k].boss), less = R?.lesson != null
+  const c = cx, goal = GOALS[G.room.goal], H = R?.mode === 'hours' && HOURS[R.i]
   if (!R || phase === 'gallery') { if (replay) ctxt('tap to skip', V.w / 2, V.h - 42, 12.5, '#ffffff99', 500); return }
-  ctxt(less ? `Lesson ${R.lesson + 1} of ${U.LESSONS.length}` : boss ? FOES[boss.k].name : `${goal.icon} ${goal.name}`, V.w / 2, 24, 17, '#efe6cf', 600)
-  if (!less) ctxt(`${candles(R.candles)}   ⏳ ${R.sand}   ${G.way ? `tower: ${G.way.selves} ${G.way.selves === 1 ? 'self' : 'selves'}` : ''}`, V.w / 2, 47, 12.5, '#d6d2ea', 500)
-  const n = Math.min(3, R.crew.length), rh = 23, y0 = V.h - 84 - n * rh, cw = Math.min(34, (V.w - 84) / G.T), x0 = V.w / 2 - cw * G.T / 2 + 22, rows = G.order.map((a, i) => [a, G.recs[i]]); if (G.cur) rows[G.cur.i] = [G.cur.a, G.cur.rec]; line = { x0, y0, cw, rh, n }
+  ctxt(H ? H.name : `${goal.icon} ${goal.name}`, V.w / 2, 24, 17, '#efe6cf', 600)
+  const mine0 = H && solved()[H.id], n0 = R.n + (R.room ? 1 : 0)
+  ctxt(H ? `${goal.icon} ${R.i + 1} of ${HOURS.length}${mine0 ? `  ·  best ${mine0.b}, tower ${G.way.beats}` : ''}` : R.mode === 'daily' ? `today, ${n0} of 3` : `room ${n0}   ${candles(R.lives)}`, V.w / 2, 47, 12.5, '#d6d2ea', 500)
+  const n = G.max, rh = 23, y0 = V.h - 84 - n * rh, cw = Math.min(34, (V.w - 84) / G.T), x0 = V.w / 2 - cw * G.T / 2 + 22, rows = G.order.map((a, i) => [a, G.recs[i]]); if (G.cur) rows[G.cur.i] = [G.cur.a, G.cur.rec]; line = { x0, y0, cw, rh, n }
   const b = Q.A.beat + (Q.B.beat - Q.A.beat) * Q.t; c.fillStyle = 'rgba(6,7,16,.5)'; c.beginPath(); c.roundRect(x0 - 62, y0 - 7, cw * G.T + 70, n * rh + 9, 10); c.fill()
   for (let i = 0; i < n; i++) { const row = rows[i], y = y0 + i * rh, mine = G.cur && G.cur.i === i && !replay; c.fillStyle = row ? col(row[0]) : 'rgba(255,255,255,.25)'; c.font = `${mine ? 800 : 600} 11px system-ui`; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(row ? ASPECTS[row[0]].name : '—', x0 - 8, y + 10); for (let k = 0; k < G.T; k++) { const a = row && row[1][k]; c.fillStyle = a ? col(row[0]) + (k < b ? 'cc' : '66') : mine ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.06)'; c.beginPath(); c.roundRect(x0 + k * cw + 1, y, cw - 2, rh - 4, 4); c.fill(); if (a) cell(a, x0 + k * cw + cw / 2, y + (rh - 4) / 2, 6, '#10121f') } }
   if (G.cur || replay || rewind) { const x = x0 + Math.min(G.T, b) * cw; c.strokeStyle = scrub ? '#c9a7ff' : '#fff'; c.lineWidth = scrub ? 3 : 2; c.beginPath(); c.moveTo(x, y0 - 5); c.lineTo(x, y0 + n * rh - 1); c.stroke(); c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(x, y0 - 5, scrub ? 6 : 4, 0, TAU); c.fill() }
@@ -478,30 +470,22 @@ cv.addEventListener('pointerup', (e) => { if (turn3) { const m = turn3.m; turn3 
 cv.addEventListener('pointercancel', () => { hold = null; scrub = null; turn3 = null })
 addEventListener('keydown', (e) => { if (phase !== 'play') return; const d = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.key); if (d >= 0) commit((aimSkill && ASPECTS[me().a].dirs ? 's' : 'm') + d); else if (e.key === ' ') commit('w'); else if (e.key === 'z') undo() })
 
-function crew() {
-  phase = 'crew'; G = null; R = null; hide(); bar(); const met = save.get('met', U.BASE), top = save.get('late', 0); let sel = save.get('crew', U.BASE).filter((a) => met.includes(a)), n = Math.min(save.get('lateSel', top), top)
-  const h = $('#crew-list'), go = $('#crew-go'), lb = $('#late')
-  const render = () => {
-    h.innerHTML = ''; for (const a in ASPECTS) { const b = document.createElement('button'), ok = met.includes(a); b.style.setProperty('--c', ok ? col(a) : '#888'); b.className = sel.includes(a) ? 'on' : ''; b.disabled = !ok; b.innerHTML = ok ? `<b>${ASPECTS[a].name}</b>${ASPECTS[a].skill}. ${ASPECTS[a].text}` : '<b>Someone else</b>Meet them in the tower first.'; b.onclick = () => { sel = sel.includes(a) ? sel.filter((x) => x !== a) : [...sel, a].slice(-3); sfx.click(); render() }; h.appendChild(b) }
-    go.disabled = sel.length !== 3; go.textContent = sel.length === 3 ? 'Climb' : `Pick ${3 - sel.length} more`; lb.hidden = !top; lb.textContent = n ? `Late hour ${n} of ${top}` : 'Late hours off'; $('#late-rules').innerHTML = U.LATE.slice(0, n).reverse().join('<br>')
-  }
-  lb.onclick = () => { n = (n + 1) % (top + 1); save.set('lateSel', n); sfx.click(); render() }
-  go.onclick = () => { save.set('crew', sel); sfx.power(); newRun(sel, n, false) }; render(); $('#crew').hidden = false
-}
 function title() {
-  phase = 'title'; G = null; R = null; going = null; replay = null; anim = null; statue = null; scrub = null; bar(); hide(); if (!demo) demo = act0(); const b = save.get('best', 0)
-  $('#best').textContent = b ? `Highest: ${ACTS[Math.floor((b - 1) / U.LAYERS)].name}, stop ${(b - 1) % U.LAYERS + 1} · midnight reached ${save.get('wins', 0)}×${save.get('ends', []).length ? ` · ${save.get('ends', []).length} of 3 endings` : ''}` : ''
-  const run = save.get('run', null); $('#resume').hidden = !run; if (run) $('#resume').textContent = `Continue · ${ACTS[run.act].name}`; $('#play').className = run ? 'btn ghost' : 'btn'
+  phase = 'title'; G = null; R = null; going = null; replay = null; anim = null; statue = null; scrub = null; bar(); hide(); if (!demo) demo = act0(); const all = solved(), n = Object.keys(all).length, far = save.get('far', 0), day = save.get('days', {})[today()]
+  $('#best').textContent = [n && `${n} of ${HOURS.length} rooms`, Object.values(all).some((q) => q.s) && `${Object.values(all).filter((q) => q.s).length} ★`, far && `furthest: ${far}`].filter(Boolean).join(' · ')
+  const last = save.get('last', null), at = last && save.get('at-' + last, null), can = at?.room && (last !== 'daily' || at.seed === today()); $('#resume').hidden = !can; if (can) $('#resume').textContent = `Continue · ${last === 'hours' ? HOURS[at.i].name : last === 'daily' ? `today, ${at.n + 1} of 3` : `endless, room ${at.n + 1}`}`
+  $('#play').className = can ? 'btn ghost' : 'btn'; $('#play').textContent = n ? 'The rooms' : 'Play'; $('#daily').textContent = day ? `Today ✓ ${day.s ? `${day.s} ★` : ''}` : 'Today’s three'; $('#daily').disabled = !!day
   const kept = save.get('kept', []).length; $('#view').textContent = gfx.flat ? 'View: simple' : 'View: 3D'; $('#kept').hidden = !kept; $('#kept').textContent = `Kept minutes · ${kept}`
   $('#title').hidden = false
 }
-$('#play').onclick = () => { sfx.click(); save.get('taught', false) ? crew() : teach(0) }
-$('#daily').onclick = () => { const r = T.rng(dailySeed(31)); newRun(Object.keys(ASPECTS).map((a) => [r(), a]).sort((x, y) => x[0] - y[0]).slice(0, 3).map((x) => x[1]), 0, true) }
-$('#resume').onclick = () => { R = save.get('run', null); sfx.click(); if (R.stage === 'room' && R.room) enter(); else if (R.stage === 'prize' && R.won) prize(); else if (R.stage === 'shop') shop(); else if (R.stage === 'skip') nextStop(); else if (R.stage === 'story') landing(); else if (R.stage === 'summit') summit(); else mapView(); if (phase === 'choose' && G.order.length >= Math.min(3, R.crew.length)) failed() }
+$('#play').onclick = () => { sfx.click(); Object.keys(solved()).length ? hours() : openHour(0) }
+$('#daily').onclick = () => { sfx.click(); openDaily() }
+$('#endless').onclick = () => { sfx.click(); openEndless() }
+$('#resume').onclick = () => { sfx.click(); const l = save.get('last', null); R = save.get('at-' + l, null); resumeRoom() }
+$('#hours-close').onclick = title
 $('#how').onclick = () => { $('#help').hidden = false }
 $('#help-close').onclick = () => { $('#help').hidden = true }
-$('#lessons').onclick = () => teach(0)
-$('#again').onclick = crew
+$('#again').onclick = () => newEndless()
 $('#kept').onclick = () => { sfx.click(); gallery(0) }
 $('#to-title').onclick = title
 $('#mute').onclick = (e) => { e.currentTarget.textContent = sfx.toggle() ? '🔇' : '🔊' }
@@ -509,4 +493,4 @@ $('#mute').textContent = sfx.muted ? '🔇' : '🔊'
 title()
 $('#view').onclick = () => { const f = !gfx.flat; save.set('flat', f); if (f) useFlat(); else try { drops = 0; useSolid() } catch (e) { useFlat('No 3D on this phone.') } title() }
 every((raw) => { if (document.hidden) return; pace(raw); const dt = Math.min(raw, 0.1); try { update(dt) } finally { try { render(dt) } catch (e) { if (gfx.flat) throw e; useFlat(`3D failed (${e.message}), so here is the simple view.`) } } })
-window.__three = { T, U, get R() { return R }, set R(v) { R = v }, get G() { return G }, get phase() { return phase }, get busy() { return !!(anim || rewind) }, choose, commit, doRewind, undo, pickNode, mapView, newRun, enter, failed, skipReplay, teach, get gfx() { return gfx }, useFlat, save, uncarve, carve, get statue() { return statue }, get replay() { return replay }, setHold(x, y) { hold = x == null ? null : { x, y }; if (hold) aimAt(x, y) }, setScrub(k) { scrub = k == null ? null : { k } }, tilePx: (x, y) => gfx.project(x, y, ht(x, y)), get line() { return line }, tick(s) { for (let i = 0; i < s * 60; i++) update(1 / 60) } }
+window.__three = { T, U, get R() { return R }, set R(v) { R = v }, get G() { return G }, get phase() { return phase }, get busy() { return !!(anim || rewind) }, choose, commit, doRewind, undo, openHour, openDaily, newEndless, nextRoom, hours, after, title, enter, failed, skipReplay, get gfx() { return gfx }, useFlat, save, uncarve, carve, get statue() { return statue }, get replay() { return replay }, setHold(x, y) { hold = x == null ? null : { x, y }; if (hold) aimAt(x, y) }, setScrub(k) { scrub = k == null ? null : { k } }, tilePx: (x, y) => gfx.project(x, y, ht(x, y)), get line() { return line }, tick(s) { for (let i = 0; i < s * 60; i++) update(1 / 60) } }

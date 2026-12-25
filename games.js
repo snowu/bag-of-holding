@@ -24,8 +24,8 @@ export const GAMES = [
     "bg": "#10121f",
     "color": "#7fe3d0",
     "orientation": "portrait",
-    "blurb": "Three of you, one minute, on top of a clocktower. Hold a gate for yourself, boost yourself up a ledge, and keep every minute you win as a sculpture.",
-    "tags": "3D · time-loop tactics · every room solvable"
+    "blurb": "Solve a room with your own past selves. 24 hand-made rooms with one trick each, three new ones every day, and an endless run.",
+    "tags": "3D · time-loop puzzles · every room solvable"
   },
   {
     "id": "parry",
