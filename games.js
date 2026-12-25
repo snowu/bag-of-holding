@@ -6,8 +6,8 @@ export const GAMES = [
     "bg": "#0b1a30",
     "color": "#6fd0ff",
     "orientation": "portrait",
-    "blurb": "One island, nine nights, a rising sea. Drown them, burn them or let the forest have them. Everything you do to the ground stays, and you see the future first.",
-    "tags": "3D · tactics roguelike · see the future"
+    "blurb": "Hold one island for nine nights. Raise hills, call waves, and see the turn before it happens.",
+    "font": "Alfa Slab One"
   },
   {
     "id": "carom",
@@ -15,8 +15,8 @@ export const GAMES = [
     "bg": "#0b0807",
     "color": "#ffd76a",
     "orientation": "portrait",
-    "blurb": "You are the cue ball. Real spin, tables with hills, and fire, ice and lightning that pass by touch. Turn the monsters on each other.",
-    "tags": "3D · billiards roguelike · real physics"
+    "blurb": "Billiards against monsters. You are the cue ball, so aim well.",
+    "font": "Bungee"
   },
   {
     "id": "threefold",
@@ -24,8 +24,9 @@ export const GAMES = [
     "bg": "#10121f",
     "color": "#7fe3d0",
     "orientation": "portrait",
-    "blurb": "Solve a room with your own past selves. 24 hand-made rooms with one trick each, three new ones every day, and an endless run.",
-    "tags": "3D · time-loop puzzles · every room solvable"
+    "blurb": "Small puzzles you solve with your own past selves.",
+    "font": "Unbounded",
+    "weight": 800
   },
   {
     "id": "parry",
@@ -33,7 +34,8 @@ export const GAMES = [
     "bg": "#160d1f",
     "color": "#ff8a5c",
     "orientation": "portrait",
-    "blurb": "Build a beat out of the gaps between their blows. It keeps playing, it keeps cutting, and they will try to break it. Nine duels a night.",
-    "tags": "rhythm roguelike · you write the song"
+    "blurb": "A sword duel you win by building a beat.",
+    "font": "Pirata One",
+    "scale": 1.4
   }
 ]

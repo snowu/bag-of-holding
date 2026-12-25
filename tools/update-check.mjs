@@ -5,7 +5,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs'
 import { join, extname } from 'node:path'
 import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const site = new URL('../_site', import.meta.url).pathname, types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
+const site = new URL('../_site', import.meta.url).pathname, types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }
 let old = true
 const srv = createServer(async (q, r) => {
   let p = q.url.split('?')[0].replace(/^\/carry-on/, ''), f = join(site, p); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html')

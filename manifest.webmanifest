@@ -1,14 +1,14 @@
 {
   "id": "/carry-on/",
-  "name": "Carry-On Arcade",
-  "short_name": "Carry-On",
-  "description": "Five offline games for planes and trains.",
+  "name": "Quick games",
+  "short_name": "Quick games",
+  "description": "A handful of light games you can pick up for a few minutes.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#14101f",
-  "theme_color": "#14101f",
+  "background_color": "#141213",
+  "theme_color": "#141213",
   "icons": [
     {
       "src": "icon-192.png",
