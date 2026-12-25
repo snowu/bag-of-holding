@@ -1,62 +1,65 @@
-// Breakwater in a real browser: the lesson with real fingers, a voyage through the
-// menus, and a picture of each sea. Usage: node tools/breakwater-ui.mjs [lesson|voyage|seas]
+// Breakwater in a real browser, by touch: the lesson, a day's building, a whole run
+// through the menus, and a look at each season.
+// Usage: node tools/breakwater-ui.mjs [fingers|lesson|day|run|seas]
 import { harness } from './harness.mjs'
 const h = await harness(); let fails = 0
 const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
 const V = { width: 360, height: 640 }
 const ready = (p) => p.waitForFunction(() => __bw.F && !__bw.busy && __bw.mode === 'plan', null, { timeout: 40000 })
+const shooter = (p) => (n) => p.screenshot({ path: `.shots/bw-${n}.png` })
+const drag = async (p, a, b, up = true) => { await p.mouse.move(...a); await p.mouse.down(); for (let k = 1; k <= 8; k++) await p.mouse.move(a[0] + (b[0] - a[0]) * k / 8, a[1] + (b[1] - a[1]) * k / 8); if (up) await p.mouse.up() }
+// a spot on screen where this building may go, found the way a player would: by looking
+const spot = (p, id, min = 0) => p.evaluate(([id, min]) => { let best = null; for (let x = 12; x < 108; x += 3) for (let y = 12; y < 108; y += 3) { const b = __bw, h = b.gfx.landAt(x, y); if (h < min || b.H.cannot(b.R, b.S, id, x, y)) continue; const q = b.gfx.project(x, b.gfx.topAt(x, y), y), k = b.gfx.pick(q[0], q[1]); if (q[0] < 20 || q[0] > innerWidth - 20 || q[1] < 150 || q[1] > innerHeight - 270 || !k || Math.hypot(k[0] - x, k[1] - y) > 2) continue; const v = id === 'light' ? h : -Math.abs(h - 9.5); if (!best || v > best.v) best = { v, x, y, px: q[0], py: q[1] } } return best }, [id, min])
+const found = async (p) => { await p.evaluate(() => { __bw.save.set('taught', true) }); await p.click('#play'); await p.click('#pick-list .choice'); await p.waitForFunction(() => __bw.mode === 'dusk'); await p.waitForTimeout(900); for (const k of ['light', 'house', 'house']) { const s = await spot(p, k); await p.mouse.move(s.px + 25, s.py + 10); await p.mouse.down(); await p.mouse.move(s.px, s.py, { steps: 3 }); await p.mouse.up(); await p.waitForTimeout(250) } }
 
+async function fingers() { // whatever you touch is what you touch, at any zoom, turn or screen
+  for (const vp of [V, { width: 412, height: 915 }, { width: 360, height: 780 }]) {
+    const p = await h.open('breakwater', vp); await p.waitForTimeout(300); await p.evaluate(() => __bw.gfx.quality(0.12)); await p.click('#toy'); await ready(p); await p.waitForTimeout(700); let worst = 0
+    for (const [yaw, pitch, dist] of [[0.32, 0.88, 276], [2, 1.3, 180], [4.4, 0.5, 330]]) { await p.evaluate(([y, i, d]) => { Object.assign(__bw.gfx.cam, { yaw: y, pitch: i, dist: d }) }, [yaw, pitch, dist]); await p.waitForTimeout(400)
+      for (const [fx, fy] of [[0.5, 0.42], [0.35, 0.36], [0.65, 0.5]]) { const x = Math.round(vp.width * fx), y = Math.round(vp.height * fy), i = await p.evaluate(() => { const i = __bw.S.hand.findIndex((c) => c.id === 'pillar'); __bw.select(i); return __bw.plays.length }); await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.up()
+        const off = await p.evaluate(([i, x, y]) => { const q = __bw.plays[i]?.pts[0]; if (!q) return null; const s = __bw.gfx.project(q[0], __bw.gfx.topAt(...q), q[1]); return Math.hypot(s[0] - x, s[1] - y) }, [i, x, y]); if (off != null) { worst = Math.max(worst, off); await p.click('#undo') } await ready(p) } }
+    check(worst < 9, `${vp.width}×${vp.height}: every touch lands under the finger (at most ${worst.toFixed(1)} px off)`); await p.context().close()
+  }
+}
 async function lesson() {
-  const p = await h.open('breakwater', V), shot = (n) => p.screenshot({ path: `.shots/bw-${n}.png` })
-  await p.waitForTimeout(1500); await shot('title')
-  await p.click('#play'); await ready(p); await p.waitForTimeout(700); await shot('plan')
-  const b = await p.locator('#scrub').boundingBox()
-  await p.mouse.move(b.x + 20, b.y + 15); await p.mouse.down(); await p.mouse.move(b.x + b.width - 14, b.y + 15, { steps: 4 })
-  await p.waitForTimeout(500); await shot('future'); await p.mouse.up()
-  check(await p.evaluate(() => __bw.view > __bw.F.end - 2), 'the bar shows the end of the turn')
-  check(await p.evaluate(() => Object.values(__bw.F.omen).includes(-1)), 'the lesson foresees a roof being hit')
-  const i = await p.evaluate(() => __bw.S.hand.findIndex((c) => ['ridge', 'trench'].includes(c.id)))
-  await p.locator('#hand .card').nth(i).click(); await shot('card')
-  await p.mouse.move(120, 300); await p.mouse.down(); for (let k = 1; k <= 8; k++) await p.mouse.move(120 + k * 15, 300 - k * 4)
-  await p.waitForTimeout(300); await shot('stroke'); await p.mouse.up(); await ready(p); await p.waitForTimeout(1200); await shot('raised')
-  check(await p.evaluate(() => __bw.plays.length === 1 && __bw.plays[0].pts.length > 2), 'a wall drawn with a finger')
-  await p.click('#undo'); await ready(p); check(await p.evaluate(() => __bw.plays.length === 0), 'and undone')
-  const want = await p.evaluate(() => JSON.stringify([__bw.F.S.builds, __bw.F.S.things]))
-  await p.click('#go'); await p.waitForTimeout(1500); await shot('coming'); await p.evaluate(() => { __bw.speed = 12 })
-  await p.waitForFunction(() => __bw.S.turn === 2, null, { timeout: 40000 })
-  check(want === await p.evaluate(() => JSON.stringify([__bw.S.builds, __bw.S.things])), 'the turn ended exactly as foreseen')
-  await ready(p); await p.reload(); await p.waitForTimeout(400); await p.click('#resume'); await ready(p)
-  check(await p.evaluate(() => __bw.S.turn === 2), 'an island survives a reload')
+  const p = await h.open('breakwater', V), shot = shooter(p); await p.waitForTimeout(1500); await shot('title')
+  await p.click('#play'); await ready(p); await p.waitForTimeout(700); await shot('plan'); const b = await p.locator('#scrub').boundingBox()
+  await drag(p, [b.x + 20, b.y + 15], [b.x + b.width - 14, b.y + 15], false); await p.waitForTimeout(500); await shot('future'); await p.mouse.up()
+  check(await p.evaluate(() => __bw.view > __bw.F.end - 2), 'the bar shows the end of the turn'); check(await p.evaluate(() => Object.values(__bw.F.omen).includes(-1)), 'the lesson foresees a roof being hit')
+  await p.locator('#hand .card').first().click(); await p.waitForTimeout(600)
+  const w = await p.evaluate(() => { const b = __bw, t = b.F.out[b.F.ready].u[0], id = +Object.keys(b.F.omen).find((k) => b.F.omen[k] === -1), r = b.S.builds.find((q) => q.id === id), x = t[2] + (r.x - t[2]) * 0.5, y = t[3] + (r.y - t[3]) * 0.5, a = Math.atan2(r.y - t[3], r.x - t[2]) + 1.57; return [-7, 7].map((d) => b.gfx.project(x + Math.cos(a) * d, b.gfx.topAt(x + Math.cos(a) * d, y + Math.sin(a) * d), y + Math.sin(a) * d).slice(0, 2)) })
+  await drag(p, ...w, false); await p.waitForTimeout(200); await shot('stroke'); await p.mouse.up(); await ready(p); await p.waitForTimeout(900); await shot('raised')
+  check(await p.evaluate(() => __bw.plays.length === 1 && !Object.values(__bw.F.omen).includes(-1)), 'one wall, drawn by finger where a player would draw it, saves the roof')
+  const want = await p.evaluate(() => JSON.stringify([__bw.F.S.builds, __bw.F.S.things])); await p.click('#go'); await p.evaluate(() => { __bw.speed = 12 }); await p.waitForFunction(() => __bw.mode === 'menu', null, { timeout: 40000 })
+  check(want === await p.evaluate(() => JSON.stringify([__bw.S.builds, __bw.S.things])), 'the turn ended exactly as foreseen'); await p.click('#pick-list .choice'); await p.waitForTimeout(200); check(await p.evaluate(() => __bw.R?.stage === 'dusk' && __bw.R.night === 0), 'then the real island begins')
 }
-
-// Hurries through a whole voyage, calling each island won at the end of its first turn.
-async function voyage() {
-  const p = await h.open('breakwater', V), shot = (n) => p.screenshot({ path: `.shots/bw-${n}.png` })
-  await p.evaluate(() => { __bw.save.set('taught', true); __bw.gfx.quality(0.12) }); await p.click('#play'); await p.waitForTimeout(200); await shot('map')
-  const seen = {}
-  for (let i = 0; i < 260; i++) {
-    const s = await p.evaluate(() => ({ m: __bw.mode, st: __bw.R?.stage, map: !document.querySelector('#map').hidden, ends: (__bw.save.get('ends', []) || []).length }))
-    if (s.ends) break
-    if (s.m === 'plan') { await ready(p); await p.evaluate(() => { __bw.F.S.over = 'won'; __bw.commit(); __bw.view = 1e9 }); await p.waitForFunction(() => __bw.mode === 'menu', null, { timeout: 20000 }); continue }
-    if (s.map) { const n = await p.$$('#map-host .node.open'); await n[i % n.length].click(); await p.waitForTimeout(30); continue }
-    if (!seen[s.st]) { seen[s.st] = 1; await p.waitForTimeout(100); await shot('at-' + s.st) }
-    const b = await p.$$('#pick-list .choice:not([disabled])'); if (!b.length) { check(false, 'stuck at ' + s.st); break }
-    await b[s.st === 'shop' || i % 5 === 4 ? b.length - 1 : 0].click(); await p.waitForTimeout(20)
+async function day() {
+  const p = await h.open('breakwater', V), shot = shooter(p); await found(p); check(await p.evaluate(() => __bw.S.builds.length === 3 && !__bw.R.free.house), 'a light and two roofs, placed by finger'); await shot('dusk')
+  await p.evaluate(() => { __bw.R.oil = 30; __bw.tool(null) }); await p.click('[data-b=wheel]'); const s = await spot(p, 'wheel', 6); await p.mouse.move(s.px, s.py); await p.mouse.down(); await p.waitForTimeout(250); await shot('aim'); await p.mouse.up(); await p.waitForTimeout(200)
+  check(await p.evaluate(() => __bw.S.builds.some((b) => b.k === 'wheel') && __bw.R.oil === 22), 'a wheel costs its oil'); await p.click('#undo'); check(await p.evaluate(() => __bw.S.builds.length === 3 && __bw.R.oil === 30), 'and undo gives it back')
+  await p.click('[data-b=house]'); await p.mouse.move(180, 590 - 330); await p.click('[data-b=house]'); await p.click('#go'); await ready(p); await p.waitForTimeout(500); await shot('night'); const a = await p.evaluate(() => JSON.stringify(__bw.F.S.builds)); await p.reload(); await p.waitForTimeout(400); await p.click('#resume'); await ready(p); check(a === await p.evaluate(() => JSON.stringify(__bw.F.S.builds)), 'closed mid-night, it comes back the same')
+}
+async function run() { // hurries: every night is called won after one turn
+  const p = await h.open('breakwater', V), shot = shooter(p); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p); const seen = {}
+  for (let i = 0; i < 200; i++) {
+    const s = await p.evaluate(() => ({ m: __bw.mode, st: __bw.R?.stage, n: __bw.R?.night, ends: (__bw.save.get('ends', []) || []).length })); if (s.m === 'film') break
+    if (s.m === 'dusk') { if (s.n === 3 || s.n === 6) { await p.evaluate(() => __bw.gfx.quality(1)); await p.waitForTimeout(400); await shot('dusk' + s.n); await p.evaluate(() => __bw.gfx.quality(0.12)) } const n = await p.$$('#nights button'); await n[i % n.length].click(); await p.click('#go'); continue }
+    if (s.m === 'plan') { await ready(p); await p.evaluate(() => { const S = __bw.F.S; S.over = 'won'; for (const b of S.builds) b.hp = b.max; __bw.commit(); __bw.view = 1e9 }); await p.waitForFunction(() => __bw.mode === 'menu', null, { timeout: 20000 }); continue }
+    if (!seen[s.st]) { seen[s.st] = 1; await p.waitForTimeout(80); await shot('at-' + s.st) }
+    const b = await p.$$('#pick-list .choice:not([disabled])'); if (!b.length) { check(false, 'stuck at ' + s.st); break } await b[s.st === 'shop' ? b.length - 1 : 0].click(); await p.waitForTimeout(20)
   }
-  const e = await p.evaluate(() => __bw.save.get('ends', [])); check(e.length === 1, `a voyage to its ending: ${e}, by way of ${Object.keys(seen).join(' ')}`); await shot('ending')
-  await p.click('#pick-list .choice >> nth=1'); await p.click('#toy'); await ready(p); await p.evaluate(() => __bw.gfx.quality(1))
-  await p.click('#toys [data-foe=crab]'); await p.waitForTimeout(50); await ready(p); await p.waitForTimeout(500); await shot('toy')
+  await p.evaluate(() => __bw.gfx.quality(1)); await p.waitForTimeout(3000); await shot('film'); check(await p.evaluate(() => __bw.film()?.out.length === 10), 'ten dawns remembered, and played back'); await p.click('#film'); await p.waitForTimeout(200); await shot('ending')
+  const e = await p.evaluate(() => __bw.save.get('ends', [])); check(e.length === 1, `nine nights to an ending: ${e}, by way of ${Object.keys(seen).join(' ')}`)
+  await p.evaluate(() => __bw.gfx.quality(0.12)); await p.click('#pick-list .choice >> nth=1'); await p.click('#toy'); await ready(p); await p.click('#toys [data-foe=crab]'); await p.waitForTimeout(50); await ready(p); await p.waitForTimeout(500); await shot('toy')
 }
-
 async function seas() {
-  const p = await h.open('breakwater', V)
-  for (const [n, act, goal, card] of [['crab', 0, 'crab'], ['peak', 1, 'peak', { id: 'spring', pts: [[46, 46]] }], ['moon', 2, 'moon', { id: 'frost', pts: [[48, 20]] }], ['surge', 0, 'surge'], ['burn', 1, 'hold', { id: 'torch', pts: [[50, 50]] }]]) {
-    await p.evaluate(([act, goal]) => { const R = __bw.U.newRun(77); R.act = act; R.at = { layer: 4, i: 0 }; R.map = __bw.U.newMap(5); __bw.R = R; __bw.setSail(goal) }, [act, goal]); await ready(p)
-    for (let i = 0; i < 2; i++) { await p.evaluate(() => { __bw.commit(); __bw.view = 1e9 }); await p.waitForTimeout(100); await ready(p) }
-    if (card) { await p.evaluate((c) => { __bw.S.energy = 9; __bw.S.hand[0] = { id: c.id, up: true }; __bw.select(0); __bw.play(c.pts) }, card); await p.waitForTimeout(100); await ready(p) }
-    await p.evaluate(() => { __bw.commit(); __bw.speed = 0; __bw.view = __bw.F.ready + 26 }); await p.waitForTimeout(700); await p.screenshot({ path: `.shots/bw-sea-${n}.png` })
+  const p = await h.open('breakwater', V), shot = shooter(p); await found(p)
+  for (const [n, night, card] of [['crab', 2], ['peak', 5, { id: 'spring', up: true }], ['moon', 8, { id: 'frost', up: true }]]) {
+    await p.evaluate((n) => { const b = __bw, R = b.R; while (R.night < n) { b.S.turn += 4; R.last = 'tide'; b.H.dawn(R, b.S) } R.oil = 20; R.stage = 'dusk'; b.dusk(); b.fall() }, night); await ready(p); await p.evaluate(() => { __bw.commit(); __bw.view = 1e9 }); await p.waitForTimeout(100); await ready(p)
+    if (card) { await p.evaluate((c) => { const b = __bw; b.S.energy = 9; b.S.hand[0] = c; b.select(0); b.play([[b.S.peak.x, b.S.peak.y]]) }, card); await p.waitForTimeout(100); await ready(p) } await p.evaluate(() => { __bw.commit(); __bw.speed = 0; __bw.view = __bw.F.ready + 26 }); await p.waitForTimeout(700); await shot('sea-' + n)
+    await p.evaluate(() => { const b = __bw; b.S = b.S; b.speed = 1; for (const q of b.S.builds) q.hp = q.max; b.dusk() })
   }
 }
-const all = { lesson, voyage, seas }, one = all[process.argv[2]]
-await Promise.all(one ? [one()] : Object.values(all).map((f) => f()))
-await h.done(fails)
+const all = { fingers, lesson, day, run, seas }, one = all[process.argv[2]]
+const broken = async () => { for (const c of h.browser.contexts()) for (const p of c.pages()) { const t = await p.evaluate(() => document.body.innerText.match(/Something broke.*/)?.[0]).catch(() => null); if (t) check(false, t) } }
+await Promise.all(one ? [one()] : Object.values(all).map((f) => f())); await broken(); await h.done(fails)

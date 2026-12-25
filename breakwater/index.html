@@ -45,12 +45,16 @@ body { background: #0b1a30; }
 #act button { font: 800 15px system-ui; border: 0; border-radius: 14px; height: 46px; color: #fff; }
 #undo { width: 84px; background: #ffffff20; } #undo:disabled { opacity: .3; } #go { flex: 1; background: #e0683c; } #go:disabled { background: #5a4a4a; }
 #flame { width: 74px; text-align: center; font-size: 17px; letter-spacing: -1px; white-space: nowrap; }
+#palette, #nights { display: none; justify-content: center; gap: 6px; } .dusk #palette, .dusk #nights { display: flex; } .dusk #time, .dusk #hand { display: none; } .dusk #bot { gap: 9px; }
+#nights button { flex: 1; min-width: 0; border: 2px solid #ffffff28; border-radius: 12px; background: #10203ae0; color: #fff; padding: 7px 3px; font: 700 12px system-ui; } #nights small { display: block; font: 500 11px/1.2 system-ui; opacity: .8; margin-top: 2px; } #nights .on { border-color: var(--k); box-shadow: 0 0 12px var(--k); }
+#palette .card { flex: 0 1 76px; height: 72px; } #palette .co { padding: 0 5px; }
+.dusk #cast div { min-width: 26px; }
+#film { background: none; backdrop-filter: none; justify-content: space-between; } #film h2 { font-size: 22px; padding: 0 40px; text-shadow: 0 2px 8px #000; }
 #toys { display: flex; overflow-x: auto; gap: 6px; justify-content: safe center; } #toys button { flex: none; font: 700 12px system-ui; border: 1px solid #ffffff40; background: #ffffff18; color: #fff; border-radius: 10px; padding: 8px 10px; }
 #hand.many { justify-content: flex-start; overflow-x: auto; padding-top: 8px; } #hand.many .card { flex: 0 0 62px; }
 .playing #time, .playing #hand, .playing #act, .playing #toys { visibility: hidden; }
 .choice b > i { float: right; font: 700 13px system-ui; color: #ffd98a; }
 .choice .big { float: left; font-size: 30px; margin: 0 12px 0 0; line-height: 1.15; }
-#deck { font-size: 13px; line-height: 1.7; }
 </style>
 </head>
 <body>
@@ -59,16 +63,16 @@ body { background: #0b1a30; }
   <div id="top"><div id="goal"></div><div id="need"></div><div id="cast"></div><div id="light"></div></div>
   <div id="bot"><div id="tip"></div><div id="toys" hidden></div>
     <div id="time"><div id="scrub"><i></i><b></b><span>drag to see what will happen</span></div></div>
-    <div id="hand"></div>
+    <div id="hand"></div><div id="palette"></div><div id="nights"></div>
     <div id="act"><div id="flame"></div><button id="undo">Undo</button><button id="go">Let it come</button></div></div>
 </div>
 <a class="home" href="../" aria-label="Back to all games">⌂</a>
 <button class="mute" id="mute" aria-label="Sound"></button>
-<div class="overlay" id="title"><h1>Breakwater</h1><p>The sea is coming for the last light. Move the ground out of its way. See the future first.</p>
-  <button class="btn" id="resume" hidden>Continue</button><button class="btn" id="play">Set sail</button>
+<div class="overlay" id="title"><h1>Breakwater</h1><p>One island, nine nights, and a rising sea. Everything you do to the ground stays done. See the future first.</p>
+  <button class="btn" id="resume" hidden>Continue</button><button class="btn" id="play">Find an island</button>
   <div class="row"><button class="btn ghost" id="toy">Toy box</button><button class="btn ghost" id="how">How to play</button></div>
   <button class="btn ghost" id="install" hidden>Install</button><p class="sub" id="best"></p></div>
-<div class="overlay tall" id="map" hidden><h2 id="map-title"></h2><p id="map-text"></p><p id="map-state"></p><div id="map-host"></div><p class="sub" id="deck"></p></div>
+<div class="overlay" id="film" hidden><h2 id="film-name"></h2><div><h2 id="film-n"></h2><p class="sub">Tap to go on</p></div></div>
 <div class="overlay tall" id="pick" hidden><h2 id="pick-title"></h2><p id="pick-text"></p><div class="choices" id="pick-list"></div></div>
 <script type="module" src="game.js"></script>
 </body>

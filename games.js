@@ -6,7 +6,7 @@ export const GAMES = [
     "bg": "#0b1a30",
     "color": "#6fd0ff",
     "orientation": "portrait",
-    "blurb": "A living island in your hands. Real water, lava, fire and ice. Drag through the future, reshape the ground, then let the sea come.",
+    "blurb": "One island, nine nights, a rising sea. Every wall, spring and lava flow stays. Build by day, see the future, survive the night.",
     "tags": "3D · tactics roguelike · see the future"
   },
   {

@@ -1,0 +1,156 @@
+// The game itself: one island, nine nights. The ground keeps everything you do to it,
+// the sea stands a little higher every dawn, and you decide what to build where.
+import { N, M, SEA, blank, rng, clamp, ground, settle, FOES } from './sim.js'
+import { CARDS, START, RELICS } from './cards.js'
+import { noise, SHAPES } from './isle.js'
+export const NIGHTS = 9, RISE = 0.28, MOON = 0.5, NEED = 40
+export const SEASONS = [
+  { name: 'The Wet', text: 'The sea has been climbing for eleven years. This is the last island with grass on it. You have the last lamp, two families, and a hand the ground listens to.' },
+  { name: 'The Burning', text: 'The warm patch has opened. Smoke all day. Whatever comes out of there sets hard, and the sea cannot wear it down.' },
+  { name: 'The Long Dark', text: 'The ponds froze overnight. The moon is very large, and seems to be looking for something.' },
+]
+export const LATE = ['More of them come.', 'Great waves are higher.', 'The sea climbs faster.', 'Roofs stand 2 hits, not 3.', 'You begin with 7 light, not 10.']
+export const BOSS = { 2: 'crab', 5: 'peak', 8: 'moon' }
+export const BUILDS = {
+  light: { name: 'The light', icon: '🗼', cost: 0, shape: 'spot', r: 2.6, color: '#ffd98a', text: 'If it falls, everything does. High ground stays dry the longest.' },
+  house: { name: 'Roof', icon: '🏠', cost: 5, shape: 'spot', r: 2.4, color: '#ffb0a0', text: 'Earns 2 oil every dawn, or 3 with green around it. Its people count at the end.' },
+  wheel: { name: 'Wheel', icon: '🎡', cost: 8, shape: 'spot', r: 2.7, color: '#6fd0ff', text: 'Whenever water has run past it, you have 1 more flame the turn after.' },
+  kiln: { name: 'Kiln', icon: '♨️', cost: 8, shape: 'spot', r: 4.2, color: '#ff9a4d', text: 'Whenever lava has come near it, you draw 1 more gesture the turn after.' },
+  mend: { name: 'Mend', icon: '🔨', cost: 3, shape: 'spot', r: 5, color: '#8ff0c0', text: 'Repairs the nearest building, or the light, by 1.' },
+}
+export const KINDS = { // each asks something different of the ground, and pays differently
+  tide: { name: 'High tide', icon: '👣', color: '#7fd6c2', prize: 'a new gesture', text: 'They walk out of the sea, a few more every turn.' },
+  wave: { name: 'Great wave', icon: '🌊', color: '#6fc8ff', prize: 'a new gesture and 6 oil', text: 'One very large wave on the third turn, and company.' },
+  rain: { name: 'Downpour', icon: '🌧️', color: '#9ab4ff', prize: 'practise a gesture', text: 'It rains all night. Low ground fills, and things swim.' },
+  hunt: { name: 'The hunt', icon: '🐾', color: '#ffb27a', prize: 'a keepsake', text: 'Heavy ones, from two sides at once.' },
+  burn: { name: 'Hot wind', icon: '🔥', color: '#ff7a4d', prize: 'a new gesture and 8 oil', text: 'The mountain throws sparks, and the sparks have legs.' },
+  bells: { name: 'The ringing', icon: '🔔', color: '#ffe08a', prize: 'a keepsake and a gesture', text: 'Bells in the shallows. Each one lifts the sea half a step every turn it stands, for good.' },
+  crab: { name: 'Old Barnacle', icon: '🦀', color: '#ff9a8a', prize: 'a keepsake, a gesture and 3 light', text: 'It has eaten nine lighthouses.' },
+  peak: { name: 'The mountain', icon: '🌋', color: '#ff7a4d', prize: 'a keepsake, a gesture and 3 light', text: 'It opens all the way. Drown the crater three times, or outlast it.' },
+  moon: { name: 'The moon', icon: '🌕', color: '#e8e4ff', prize: 'the end of it', text: 'She comes as close as she can. The sea will not stop rising until dawn.' },
+}
+const POOL = [[['wader', 1], ['stilt', 1.7], ['eel', 1.5]], [['wader', 1], ['ember', 1.3], ['shell', 2.4], ['stilt', 1.6]], [['wader', 1], ['shell', 2.4], ['eel', 1.5], ['stilt', 1.6]]]
+export const seasonOf = (n) => Math.min(2, Math.floor(n / 3)), rise = (R) => RISE + (R.late >= 3 ? 0.06 : 0)
+// Where the sea will stand when the last night is over, bells aside.
+export const lastTide = (R, S) => S.sea + (NIGHTS - 1 - Math.min(NIGHTS - 1, R.night)) * rise(R) + 6 * MOON
+const salt = (R, s) => rng(R.seed + s * 977 + R.night * 7919)
+const shore = (r, side) => { const t = 14 + r() * (N - 28); return [{ x: t, y: 9 }, { x: N - 10, y: t }, { x: t, y: N - 10 }, { x: 9, y: t }][side] }
+
+export function newHome(seed, late = 0) {
+  const n = late >= 5 ? 7 : 10, R = { v: 2, seed: seed >>> 0, late, night: 0, light: n, max: n, deck: START.map((id) => ({ id, up: false })), relics: [], oil: 10, souls: 0, lost: 0, seen: [], free: { light: 1, house: 2 }, film: [], stage: 'found' }
+  const r = rng(R.seed), n1 = noise(r), n2 = noise(r), S = blank(), shape = r.pick(['hill', 'twins', 'valley', 'mesa', 'spine', 'atoll']), rot = r() * 6.28, cs = Math.cos(rot), sn = Math.sin(rot); S.seed = R.seed; S.shape = shape; S.goal = 'home'
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const X = x / (N - 1) * 2 - 1, Y = y / (N - 1) * 2 - 1, a = (X * cs - Y * sn) * 0.88, b = (X * sn + Y * cs) * 0.88, wob = (n1(x / 11, y / 11) - 0.5) * 0.24, e = Math.max(Math.abs(X), Math.abs(Y)), fall = clamp((0.96 - e) * 5, 0, 1)
+    S.g[y * N + x] = Math.max(0.6, 1.6 + (SHAPES[shape](a + wob, b + wob * 0.8, 0) * 11.5 + (n2(x / 7, y / 7) - 0.5) * 2.4 + (n1(x / 3.2, y / 3.2) - 0.5) * 0.6) * fall)
+  }
+  for (let q = 0; q < 2; q++) for (let y = 1; y < N - 1; y++) for (let x = 1, i = y * N + 1; x < N - 1; x++, i++) S.g[i] = (S.g[i] * 4 + S.g[i - 1] + S.g[i + 1] + S.g[i - N] + S.g[i + N]) / 8
+  for (let i = 0; i < M; i++) { S.w[i] = Math.max(0, SEA - S.g[i]); const h = S.g[i] - SEA; S.v[i] = h > 0.5 && h < 7 ? clamp((n1(i % N / 5 + 7, i / N / 5) - 0.3) * 1.9, 0, 1) : 0 }
+  // the warm patch: low ground, away from the middle, marked from the first morning
+  let best = null; for (let q = 0; q < 500; q++) { const x = 20 + r() * (N - 40), y = 20 + r() * (N - 40), h = ground(S, x, y), d = Math.hypot(x - N / 2, y - N / 2), v = Math.abs(h - 5.5) + Math.abs(d - 28) * 0.3 + r(); if (!best || v < best.v) best = { v, x: Math.round(x), y: Math.round(y) } }
+  S.peak = { x: best.x, y: best.y }; R.fate = { crab: shore(r, Math.floor(r() * 4)) }
+  S.name = r.pick(['Little', 'Old', 'Saint', 'Far', 'Lost', 'Widow’s', 'Low', 'Gull', 'Candle', 'Salt']) + ' ' + r.pick(['Orrin', 'Skerry', 'Marrow', 'Hythe', 'Ness', 'Tamsin', 'Holm', 'Wick', 'Pell', 'Anstey'])
+  settle(S); R.film.push(snap(S)); return { R, S }
+}
+
+// ---------- building ----------
+export const costOf = (R, id) => (R.free[id] ? 0 : BUILDS[id].cost)
+const hurtOne = (S, x, y) => S.builds.filter((b) => b.hp > 0 && b.hp < b.max && Math.hypot(b.x - x, b.y - y) < 7).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
+export function cannot(R, S, id, x, y) { // why not here, in words, or null
+  if (costOf(R, id) > R.oil) return `That takes ${costOf(R, id)} oil. You have ${R.oil}.`
+  if (id === 'mend') return hurtOne(S, x, y) ? null : 'Nothing there needs mending.'
+  if (x < 9 || y < 9 || x > N - 10 || y > N - 10) return 'Too close to the edge.'
+  const h = ground(S, x, y); if (h < S.sea + 0.35 || S.w[Math.round(y) * N + Math.round(x)] > 0.2) return 'Too wet to build on.'
+  if (Math.hypot(x - S.peak.x, y - S.peak.y) < 12) return 'The ground is warm here. Nobody will build on it.'
+  if (Math.max(Math.abs(ground(S, x + 2, y) - ground(S, x - 2, y)), Math.abs(ground(S, x, y + 2) - ground(S, x, y - 2))) > 3.4) return 'Too steep.'
+  if (S.builds.some((b) => b.hp > 0 && Math.hypot(b.x - x, b.y - y) < 5.5)) return 'Too close to another building.'
+  return null
+}
+export function build(R, S, id, x, y) {
+  if (cannot(R, S, id, x, y)) return false; R.oil -= costOf(R, id); if (R.free[id]) R.free[id]--
+  if (id === 'mend') { const b = hurtOne(S, x, y); b.hp++; if (b.k === 'light') R.light = b.hp; return true }
+  S.builds = S.builds.filter((b) => b.hp > 0 || Math.hypot(b.x - x, b.y - y) >= 5.5); const h = ground(S, x, y), hp = id === 'light' ? R.light : id === 'house' ? (R.late >= 4 ? 2 : 3) : 2
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dy), i = Math.round(y + dy) * N + Math.round(x + dx); if (d < 3) { S.g[i] += (h - S.g[i]) * (d < 1.6 ? 1 : 0.6); S.v[i] *= d < 2 ? 0.2 : 0.8 } }
+  S.builds.push({ id: S.uid++, k: id, x, y, z: ground(S, x, y), hp, max: id === 'light' ? R.max : hp }); settle(S); return true
+}
+export const green = (S, b) => { let q = 0, n = 0; for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { const x = Math.round(b.x + dx), y = Math.round(b.y + dy); if (Math.hypot(dx, dy) > 5 || x < 0 || y < 0 || x >= N || y >= N) continue; q += S.v[y * N + x]; n++ } return q / n > 0.33 }
+const up = (S, k) => S.builds.filter((b) => b.k === k && b.hp > 0)
+export const flame = (S) => 3 + up(S, 'wheel').filter((b) => b.on).length, cards = (S) => 5 + up(S, 'kiln').filter((b) => b.on).length
+
+// ---------- the nights ----------
+export function night(R, S, kind, slot = 0) {
+  const r = salt(R, 40 + slot * 3 + kind.length), n = R.night, sea = seasonOf(n), T = { crab: 5, peak: 5, moon: 6 }[kind] || 4, t0 = S.turn, script = [], hard = 1.6 + n * 0.85 + (R.late >= 1 ? 1 : 0), put = (o) => script.push(o)
+  const group = (t, budget, side, pool = POOL[sea].filter(([k]) => n > 0 || k === 'wader')) => { const at = shore(r, side); let q = 0; while (budget >= 0.9 && q < 6) { const l = pool.filter((p) => p[1] <= budget + 0.2); if (!l.length) break; const [k, c] = r.pick(l); budget -= c; put({ k: 'spawn', kind: k, turn: t0 + t, x: clamp(at.x + (q ? (r() - 0.5) * 13 : 0), 4, N - 5), y: clamp(at.y + (q ? (r() - 0.5) * 13 : 0), 4, N - 5) }); q++ } }
+  const wave = (t, h, side) => put({ k: 'wave', turn: t0 + t, side, h: h + (R.late >= 2 ? 0.7 : 0) }), sides = [0, 1, 2, 3].map((s) => [r(), s]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), [s1, s2] = sides
+  const sparks = (t, c) => { for (let q = 0; q < c; q++) put({ k: 'spawn', kind: 'ember', turn: t0 + t, x: S.peak.x + (r() - 0.5) * 9, y: S.peak.y + (r() - 0.5) * 9 }) }
+  if (kind === 'tide') for (let t = 0; t < T - 1; t++) group(t, hard + t * 0.6, t === 2 ? s2 : s1)
+  if (kind === 'wave') { wave(1, 1.8, s1); wave(2, 5.2 + n * 0.3, s1); if (n > 3) wave(2, 3.6 + n * 0.25, s2); for (const t of [0, 1]) group(t, hard * 0.65, s2) }
+  if (kind === 'rain') { for (let t = 0; t < T; t++) put({ k: 'rain', turn: t0 + t, p: 0.1 + n * 0.008 }); for (let t = 0; t < T - 1; t++) group(t, hard * 0.8, t % 2 ? s2 : s1, [['eel', 1.5], ['stilt', 1.6], ['wader', 1]]) }
+  if (kind === 'hunt') for (const t of [0, 2]) for (const s of [s1, s2]) group(t, hard * 0.85 + t * 0.3, s, n < 2 ? [['stilt', 1.7], ['wader', 1]] : [['shell', 2.4], ['stilt', 1.7]])
+  if (kind === 'burn') for (let t = 0; t < T - 1; t++) { sparks(t, 1 + Math.floor(hard * 0.4)); if (t === 1) group(t, hard * 0.7, s1); put({ k: 'erupt', turn: t0 + t, p: 0.9, for: 2.4 }) }
+  if (kind === 'bells') { const far = (o) => S.builds.every((b) => Math.hypot(b.x - o.x, b.y - o.y) > 13), sh = [...Array(400)].map(() => ({ x: 10 + r() * (N - 20), y: 10 + r() * (N - 20) })).filter((o) => { const h = ground(S, o.x, o.y); return h < S.sea - 0.6 && h > S.sea - 3.4 && far(o) }); for (let q = 0; q < 2 && sh[q * 7]; q++) put({ k: 'spawn', kind: 'bell', turn: t0 + q, ...sh[q * 7] }); for (let t = 0; t < T - 1; t++) group(t, hard * 0.6, t % 2 ? s2 : s1) }
+  if (kind === 'crab') { put({ k: 'spawn', kind: 'crab', turn: t0, ...R.fate.crab }); for (const t of [1, 3]) group(t, hard * 0.7, s1); wave(3, 3, s2) }
+  if (kind === 'peak') for (let t = 0; t < T; t++) { put({ k: 'erupt', turn: t0 + t, p: 1.1 + t * 0.2, for: 2.6 + t * 0.2 }); if (t % 2 && t < T - 1) sparks(t, 2 + (t > 2)); if (t === 0 || t === 2) group(t, hard * 0.7, s1) }
+  if (kind === 'moon') for (let t = 0; t < T; t++) { put({ k: 'rise', turn: t0 + t, d: MOON }); if (t % 2) wave(t, 3.6 + t * 0.3, sides[t % 4]); if (t < T - 1) group(t, hard * 0.8 + t * 0.35, sides[(t + 1) % 4]) }
+  if (R.back?.length) { const at = shore(salt(R, 71), Math.floor(salt(R, 72)() * 4)), q = salt(R, 73); for (const k of R.back) put({ k: 'spawn', kind: k, turn: t0, back: 1, x: clamp(at.x + (q() - 0.5) * 16, 4, N - 5), y: clamp(at.y + (q() - 0.5) * 16, 4, N - 5) }) }
+  if (sea > 0 && kind !== 'peak' && kind !== 'burn') for (let t = 0; t < T; t++) put({ k: 'ooze', turn: t0 + t, p: 0.6, for: 1.8 })
+  return { kind, turns: T, script }
+}
+export function choices(R, S) { // tonight's possible weathers. The great nights are not a choice
+  if (BOSS[R.night]) return [night(R, S, BOSS[R.night])]; if (!R.night) return [night(R, S, 'tide')]
+  const r = salt(R, 3), l = ['tide', 'wave', 'rain', 'hunt', ...(R.night > 2 ? ['burn'] : []), ...(R.night > 5 ? ['bells'] : [])].filter((k) => k !== R.last).map((k) => [r(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3); return l.map((q, i) => night(R, S, q[1], i))
+}
+export function begin(R, S, o) { R.last = o.kind; Object.assign(S, { goal: ['crab', 'peak', 'moon'].includes(o.kind) ? o.kind : 'hold', from: S.turn, turns: S.turn + o.turns, script: o.script, over: null, doused: 0, relics: R.relics, biome: seasonOf(R.night) }); const L = up(S, 'light')[0]; L.hp = R.light; L.max = R.max; R.roofs = up(S, 'house').length; return S }
+
+// The sun comes up: the night's creatures go, lava sets, the sea creeps higher, green comes back.
+export function dawn(R, S) {
+  const L = up(S, 'light')[0], homes = up(S, 'house'), lost = Math.max(0, R.roofs - homes.length), kind = R.last, greens = homes.filter((b) => green(S, b)).length; R.light = L.hp; R.lost += lost
+  const oil = homes.length * 2 + greens + ({ wave: 6, burn: 8 }[kind] || 0); R.oil += oil; R.souls += homes.length * (kind === 'moon' ? 3 : 1); let heal = 0; if (!lost && R.relics.includes('choir')) heal++; if (BOSS[R.night]) heal += 3
+  R.back = S.things.filter((t) => t.hp > 0 && !FOES[t.k].boss && t.k !== 'bell').map((t) => t.k).slice(0, 5); R.night++; const sea = seasonOf(R.night); S.things = []; S.script = []; S.sea = Math.round((S.sea + (kind === 'moon' ? 0 : rise(R))) * 1000) / 1000; S.goal = 'home'; S.over = null
+  for (let i = 0; i < M; i++) { if (S.l[i] > 0) { S.g[i] += S.l[i]; S.r[i] = 1; S.l[i] = 0 } S.f[i] = S.fx[i] = S.fy[i] = 0; if (sea < 2 && S.c[i] > 0) { S.w[i] += S.c[i] * 0.9; S.c[i] = 0 } }
+  if (R.night === 3) swell(S, 5.5); if (R.night === 5) swell(S, 3); tideIn(S)
+  if (sea === 2) for (let i = 0; i < M; i++) if (S.w[i] > 0.1 && !S.salt[i]) { S.c[i] += S.w[i]; S.w[i] = 0 }
+  const v0 = S.v.slice(); for (let y = 1; y < N - 1; y++) for (let x = 1, i = y * N + 1; x < N - 1; x++, i++) { const h = S.g[i] - S.sea; if (h < 0.4 || h > 8 || S.r[i] > 0.4 || S.w[i] > 0.15 || S.c[i] > 0.1) { if (h < 0.1) S.v[i] = 0; continue } const near = Math.max(v0[i - 1], v0[i + 1], v0[i - N], v0[i + N]); S.v[i] = clamp(S.v[i] + (near > 0.25 ? [0.16, 0.08, 0.05][sea] : 0), 0, 1) }
+  delete S.salt; for (const b of S.builds) { b.z = ground(S, b.x, b.y); b.vz = 0; b.top = null; b.wet = b.hot = b.fire = 0 } R.light = Math.min(R.max, R.light + heal); L.hp = R.light; settle(S); R.film.push(snap(S))
+  return { kind, homes: homes.length, lost, oil, heal, greens, cards: ['tide', 'wave', 'burn', 'bells', 'crab', 'peak'].includes(kind) ? offers(R, 3) : [], relics: ['hunt', 'bells', 'crab', 'peak'].includes(kind) ? relics(R, BOSS[R.night - 1] ? 3 : 2).map((q) => q.id) : [], practise: kind === 'rain' }
+}
+// The open sea finds every low place it can reach from the rim.
+function tideIn(S) { const seen = new Uint8Array(M), q = []; for (let i = 0; i < N; i++) q.push(i, (N - 1) * N + i, i * N, i * N + N - 1); while (q.length) { const i = q.pop(); if (seen[i] || S.g[i] + S.c[i] >= S.sea) continue; seen[i] = 1; S.w[i] = Math.max(S.w[i] < 0.3 ? 0 : Math.min(S.w[i], S.sea - S.g[i] - S.c[i] + 0.1), S.sea - S.g[i] - S.c[i]); const x = i % N; if (x) q.push(i - 1); if (x < N - 1) q.push(i + 1); if (i >= N) q.push(i - N); if (i < M - N) q.push(i + N) } S.salt = seen }
+function swell(S, h) { const { x, y } = S.peak; let top = 0; for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) { const d = Math.hypot(dx, dy), X = x + dx, Y = y + dy; if (d > 12 || X < 2 || Y < 2 || X > N - 3 || Y > N - 3) continue; const i = Y * N + X; S.g[i] += h * (1 - d / 12) ** 1.2; if (d < 8) { S.r[i] = Math.max(S.r[i], 0.8); S.v[i] = 0; S.c[i] = 0 } top = Math.max(top, S.g[i]) } for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { const d = Math.hypot(dx, dy), i = (y + dy) * N + x + dx; if (d < 3) { S.g[i] = top - 2; S.w[i] = 0 } else if (d < 5) S.g[i] = Math.max(S.g[i], top - Math.abs(d - 3.8) * 0.8) } }
+
+// ---------- a memory of the island, small enough to keep one for every dawn ----------
+const H = N / 2, enc = (a) => { let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s) }, dec = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+export function snap(S) { const a = new Uint8Array(H * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < H; x++) { const i = y * 2 * N + x * 2, o = (y * H + x) * 4; a[o] = clamp((S.g[i] + S.c[i]) * 12, 0, 255); a[o + 1] = S.w[i] > 0.06 ? clamp((S.g[i] + S.c[i] + S.w[i]) * 12, 1, 255) : 0; a[o + 2] = S.v[i] * 255; a[o + 3] = S.r[i] * 255 } return { d: enc(a), sea: S.sea, act: S.biome, b: S.builds.map((b) => [b.id, b.k, b.x, b.y, Math.round(b.z * 100) / 100, b.hp, 0]) } }
+export function unsnap(m) {
+  const a = dec(m.d), A = new Float32Array(M * 4), B = new Uint8Array(M * 4), C = new Uint8Array(M), at = (x, y, k) => a[(Math.min(H - 1, y) * H + Math.min(H - 1, x)) * 4 + k]
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = x >> 1, Y = y >> 1, u = (x & 1) / 2, w = (y & 1) / 2, mix = (k) => (at(X, Y, k) * (1 - u) + at(X + 1, Y, k) * u) * (1 - w) + (at(X, Y + 1, k) * (1 - u) + at(X + 1, Y + 1, k) * u) * w, i = y * N + x, o = i * 4, g = mix(0) / 12, s = at(X, Y, 1) / 12; A[o] = g; A[o + 1] = s ? s : g - 0.6; B[o] = mix(2); B[o + 2] = B[o + 3] = 128; C[i] = mix(3) }
+  return { t: 0, A, B, C, sea: m.sea, u: [], b: m.b, act: m.act }
+}
+
+// ---------- what you are offered ----------
+export const offers = (R, n = 3, s = 0) => { const r = salt(R, s); return Object.keys(CARDS).filter((id) => id !== 'ridge').map((id) => [r() + (R.deck.filter((c) => c.id === id).length > 1 ? 0.6 : 0), id]).sort((a, b) => a[0] - b[0]).slice(0, n + (R.relics.includes('logbook') ? 1 : 0)).map((x) => ({ id: x[1], up: r() < 0.06 + R.night * 0.03 })) }
+export const relics = (R, n = 2, s = 5) => { const r = salt(R, s); return RELICS.filter((q) => !R.relics.includes(q.id)).map((q) => [r(), q]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]) }
+const heal = (R, n) => { R.light = Math.min(R.max, R.light + n) }, wound = (R, n) => { R.light = Math.max(1, R.light - n) }, plain = (R) => R.deck.findIndex((c) => !c.up)
+export const STORIES = [
+  { id: 'raft', title: 'A raft with a door for a sail', text: 'Six people and a goat. They ask if the light is real. One of them has to hold a hand up to it to be sure.', opts: [
+    { t: 'Make room for them', sub: '+4 souls and a roof to place, but lose 1 light', do: (R) => { R.souls += 4; R.free.house++; wound(R, 1); return 'They start on the walls before they have slept. The goat eats a rope that turns out to matter. Nobody minds.' } }, { t: 'Give them oil and a heading', sub: 'Lose 5 oil, +5 souls', need: (R) => R.oil >= 5, do: (R) => { R.oil -= 5; R.souls += 5; return 'They wave until they are very small. Weeks later their light answers yours.' } }, { t: 'Trade for the door', sub: '+7 oil', do: (R) => { R.oil += 7; return 'It is a good door. They go off turning slowly, watching you.' } }] },
+  { id: 'steeple', title: 'A steeple, and nothing else', text: 'You can see it at low water, out past the shallows. Somebody still rows out on Sundays to ring the bell. Today she has rowed here instead. She has very strong arms.', opts: [
+    { t: 'Ring it with her', sub: 'Improve a random gesture', do: (R) => { const i = plain(R); if (i < 0) { heal(R, 2); return 'You ring until your shoulders shake. +2 light.' } R.deck[i].up = true; return `Something in your hands comes loose, in a good way. ${CARDS[R.deck[i].id].name} is stronger.` } }, { t: 'Ask what she knows about the moon', sub: '+1 light, for good', do: (R) => { R.max++; heal(R, 1); return '“She lost something small,” the woman says. “Long time ago. She keeps coming closer to look.”' } }] },
+  { id: 'bottle', title: 'A bottle, addressed to you', text: 'Your name, in your handwriting. Inside is a drawing of this island, but smaller, with one house crossed out.', opts: [
+    { t: 'Study it', sub: 'Gain a keepsake, lose 2 light', do: (R) => { wound(R, 2); const q = relics(R, 1, 9)[0]; if (q) R.relics.push(q.id); return `You do not sleep. By morning you have understood one thing. ${q ? q.name + ': ' + q.text : ''}` } }, { t: 'Burn it for the lamp', sub: '+3 light', do: (R) => { heal(R, 3); return 'It burns green. For a moment the light is brighter than you remember it.' } }] },
+  { id: 'whale', title: 'Something very large, sleeping', text: 'It has come aground in the night, very gently. Its back has a small beach on it. There are footprints on the beach.', opts: [
+    { t: 'Follow the footprints', sub: '+4 souls', do: (R) => { R.souls += 4; return 'A family, living on driftwood and manners. They pack in a minute. The whale slides off with the tide, and is polite about it.' } }, { t: 'Take lamp oil', sub: '+12 oil, lose 3 souls', do: (R) => { R.oil += 12; R.souls = Math.max(0, R.souls - 3); return 'It wakes. It is not angry, only surprised. Three people leave on the next boat and do not say why.' } }] },
+  { id: 'keeper', title: 'Another keeper', text: 'He has walked along the sea floor, or says he has. “I put mine out,” he tells you. “It got calmer straight away. You think about that.”', opts: [
+    { t: 'Sit with him a while', sub: 'Lose 1 light, +3 souls', do: (R) => { wound(R, 1); R.souls += 3; return 'Towards morning he asks if there is room. He has a cat you had not been told about, and counts it.' } }, { t: 'Take his spare lens', sub: 'Forget a plain gesture', do: (R) => { const i = R.deck.findIndex((c) => !c.up && c.id === 'trench'), j = i < 0 ? 0 : i, c = R.deck.splice(j, 1)[0]; return `He shows you how to hold it steady. You will not need ${CARDS[c.id].name} so often.` } }] },
+  { id: 'market', title: 'A floating market', text: 'Forty boats tied together, bumping against your island. You can buy string, a wedding, or a map of how things were.', opts: [
+    { t: 'Buy the map of how things were', sub: 'Lose 5 oil, +2 light for good', need: (R) => R.oil >= 5, do: (R) => { R.oil -= 5; R.max += 2; heal(R, 2); return 'There used to be roads. Everyone argues about them happily for days.' } }, { t: 'Sell stories about the light', sub: '+8 oil', do: (R) => { R.oil += 8; return 'By the third telling you are taller, and there are nine lighthouses, and you believe it a little.' } }] },
+  { id: 'child', title: 'Drawings', text: 'One of the children has been drawing on the lighthouse wall: a round face, over and over, with a small round hole.', opts: [
+    { t: 'Ask about the hole', sub: '+2 souls', do: (R) => { R.souls += 2; return '“That’s where ours fits,” she says, and points up at the lamp. Her aunts row over to see it, and stay.' } }, { t: 'Give her the lookout’s job', sub: 'A free new gesture', do: (R) => { const c = offers(R, 1, 11)[0]; R.deck.push(c); return `She is better at it than you were. She spots things you can use. You learn ${CARDS[c.id].name}.` } }] },
+]
+export const storyFor = (R) => { const l = STORIES.filter((s) => !R.seen.includes(s.id)); return l.length ? salt(R, 21).pick(l) : null }
+export const FINALE = { title: 'She stops', text: 'The moon fills the whole sky. The sea stands still, all of it, leaning towards her. Your lamp is flickering in time with something. It was never a lamp. It is a small piece of her, and it is a long way from home.' }
+export const ENDINGS = {
+  back: { name: 'A second moon', opt: 'Let it go home', text: 'You open the glass. It goes up slowly, like something remembering how. The sea lets out its breath and slides down the hills, off the roads, out of the church. There are two moons now. Sailors say the small one follows them.' },
+  dark: { name: 'The quiet', opt: 'Put it out', text: 'You close your hand. She looks for a while longer, and then she cannot find it, and goes. The water stops where it is. You have an island, and it is enough. Nobody asks what happened to the light. You wish somebody would.' },
+  share: { name: 'The harbour', opt: 'Share it out', text: 'You light one candle from it, then another. Everyone who came here holds one. From up there it must look as though the whole dark coast is made of her. She does not take it back. She backs away a little, so as not to blow them out, and the tide goes with her. By spring there are streets.' },
+}
+export { FOES }
