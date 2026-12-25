@@ -5,11 +5,11 @@ import { makeIsle, GOALS, BIOMES } from './isle.js'
 import * as H from './home.js'
 import { WAYS, VOWS, DRIFT, NIGHTS, SEASONS, BOSS, BUILDS, KINDS, newHome, choices, begin, dawn, seasonOf, lastTide } from './home.js'
 import { fates, verdict, threats, recap, icon } from './why.js'
-import { art, sign } from './ink.js'
+import { art, sign, inkText, inkPage } from './ink.js'
 import * as A from './sound.js'
 import { makeGfx } from './gfx.js'
 import { every, keepPicture } from '../shared/core.js'
-offline('../', { safe: () => !lesson && !toy && !stroke && (mode === 'title' || mode === 'dusk' || !$('#pick').hidden) }); installButton($('#install'))
+offline('../', { safe: () => !lesson && !toy && !stroke && (mode === 'title' || mode === 'dusk' || !$('#pick').hidden) }); installButton($('#install')); inkPage(document.body)
 const save = store('breakwater'), cv = $('#c'), ov = $('#o'), c2 = ov.getContext('2d'); let gfx
 try { gfx = makeGfx(cv) } catch (e) { $('#title p').textContent = e.message + ' Breakwater needs it to draw the sea.'; $('#play').hidden = true; throw e }
 
@@ -277,7 +277,7 @@ function embers(f) { // flames and heat, wherever the grid says something burns
   let lava = 0, rush = 0; for (let q = 0; q < 260; q++) { const i = (Math.random() * N * N) | 0; if (f.B[i * 4 + 1] > 60) { const x = i % N, y = (i / N) | 0; for (let z = 0; z < 2; z++) puff({ x: x + rnd(0.6), y: y + rnd(0.6), h: f.A[i * 4] + 0.6, vh: 3 + Math.random() * 3, vx: rnd(0.5), vy: rnd(0.5), r: 1 + Math.random() * 0.8, a: 0.55, add: 1, c: [1, 0.45 + Math.random() * 0.2, 0.12], life: 0.5 + Math.random() * 0.3 }); if (Math.random() < 0.4) puff({ x, y, h: f.A[i * 4] + 3, vh: 3, r: 1.4, grow: 2, a: 0.22, c: [0.2, 0.17, 0.18], life: 1.6 }) } if (f.A[i * 4 + 2] > 0.15) { lava++; if (Math.random() < 0.12) puff({ x: i % N, y: (i / N) | 0, h: f.A[i * 4] + f.A[i * 4 + 2] + 0.3, vh: 2 + Math.random() * 4, vx: rnd(), vy: rnd(), r: 0.35, a: 0.95, add: 1, c: [1, 0.6, 0.2], life: 1 }) } const s = Math.abs(f.B[i * 4 + 2] - 128) + Math.abs(f.B[i * 4 + 3] - 128); rush += s; if (s > 62 && f.A[i * 4 + 1] > f.A[i * 4] + 0.3 && Math.random() < 0.3) puff({ x: i % N, y: (i / N) | 0, h: f.A[i * 4 + 1] + 0.2, vh: 2 + Math.random() * 3, vx: (f.B[i * 4 + 2] - 128) / 14, vy: (f.B[i * 4 + 3] - 128) / 14, g: 9, r: 0.8, a: 0.55, c: [0.93, 0.98, 1], life: 0.7 }) }
   A.world(rush / 260 / 90, lava / 26, S?.biome ?? 0, R ? 1 - R.light / R.max : 0)
 }
-function txt(s, x, y, z, c, w = 800) { c2.font = w === 900 ? `400 ${z}px 'Pirata One', serif` : `${w} ${z * 1.06}px Fell, Georgia, serif`; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.lineWidth = z / 4.5; c2.strokeStyle = 'rgba(6,12,26,.8)'; c2.lineJoin = 'round'; c2.strokeText(s, x, y); c2.fillStyle = c; c2.fillText(s, x, y) }
+function txt(s, x, y, z, c, w = 800) { c2.font = w === 900 ? `400 ${z}px 'Pirata One', serif` : `${w} ${z * 1.06}px Fell, Georgia, serif`; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.lineWidth = z / 4.5; c2.strokeStyle = 'rgba(6,12,26,.8)'; c2.lineJoin = 'round'; c2.fillStyle = c; inkText(c2, s, x, y, z) }
 const P = (x, y, up = 0.2) => gfx.project(x, hAt(clamp(x, 0, N - 1), clamp(y, 0, N - 1)) + up, y)
 function ring(x, y, r, style, w = 2, fill) { c2.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.283, p = P(x + Math.cos(a) * r, y + Math.sin(a) * r); i ? c2.lineTo(p[0], p[1]) : c2.moveTo(p[0], p[1]) } if (fill) { c2.fillStyle = fill; c2.fill() } c2.strokeStyle = style; c2.lineWidth = w; c2.stroke() }
 function path(pts, r, colr) { const sm = []; for (let i = 1; i < pts.length; i++) for (let k = 0; k < 6; k++) sm.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k / 6, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k / 6]); sm.push(pts[pts.length - 1]); const w = Math.max(4, r * 2 * innerHeight / gfx.cam.dist * 1.1); c2.lineCap = c2.lineJoin = 'round'; for (const [q, s] of [[w, colr + '66'], [3, '#fff']]) { c2.beginPath(); sm.forEach(([x, y], i) => { const p = P(x, y); i ? c2.lineTo(p[0], p[1]) : c2.moveTo(p[0], p[1]) }); c2.lineWidth = q; c2.strokeStyle = s; c2.stroke() } }
