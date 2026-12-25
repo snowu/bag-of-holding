@@ -117,6 +117,7 @@ kbd { display: none; }
   #great { right: auto; left: calc(100% + 22px); bottom: 14px; width: 100px; height: 100px; cursor: pointer; } #great small { font-size: 14px; bottom: -11px; }
   #pick { justify-content: safe center; } .page { width: min(1000px, 94vw); padding: 34px 40px 34px 60px; background: linear-gradient(90deg, transparent 43px, #b8483c90 43px 44px, transparent 44px), var(--grain), repeating-linear-gradient(transparent 0 27px, #44688a26 27px 28px), radial-gradient(circle at 50% 0, #f8edcf, #e2cf9f 90%); } .page .choice { flex: 0 1 284px; } .overlay h2 { font-size: 38px; }
 }
+@media (min-width: 1000px) and (min-height: 520px) { #top { align-self: flex-start; width: 350px; text-align: left; padding: 16px 0 0 62px; } #goal { font-size: 24px; } }
 @media (min-width: 760px) and (max-width: 910px) { #great { left: auto; right: 6px; bottom: calc(100% + 2px); } }
 @media (hover: hover) and (pointer: fine) and (min-width: 760px) {
   .card:hover { transform: translateY(-6px); } .card.on, .card.on:hover { transform: translateY(-11px); } #act button:not(:disabled):hover, #nights button:hover { filter: brightness(1.08); } .choice:not(:disabled):hover { background: var(--grain), linear-gradient(#fffaf0, #f5e6bd); transform: translateY(-2px); }
