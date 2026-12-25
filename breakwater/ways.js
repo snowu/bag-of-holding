@@ -1,11 +1,11 @@
 // Three hands to play with. Each has a law that changes how the island behaves, a touch
 // that is free once a turn, a building, some groundwork, and gestures nobody else learns.
 export const WAYS = {
-  tide: { name: 'The Tidehand', icon: '🌊', color: '#6fd0ff', touch: ['swell', 'drawback'], build: 'wheel', work: 'well', deck: ['trench', 'trench', 'ridge', 'ridge', 'spate', 'spate', 'spring', 'current'], own: ['spring', 'spate', 'current', 'cloudburst'],
+  tide: { name: 'The Tidehand', icon: '🌊', color: '#6fd0ff', touch: ['swell', 'drawback'], build: 'wheel', work: 'well', great: 'tsunami', deck: ['spate', 'spate', 'frost', 'spark', 'spring', 'current', 'ridge', 'cloudburst'], own: ['spring', 'spate', 'current', 'cloudburst'],
     text: 'Once a turn, move the whole sea up or down.', law: 'Drown them on your own beaches. Your roofs are on stilts. But moving water eats the island.', vows: [['springtide', 'riptide'], ['millrace', 'lastbreath']] },
-  cinder: { name: 'The Cinderhand', icon: '🌋', color: '#ff9a4d', touch: ['beckon'], build: 'kiln', work: 'levee', deck: ['trench', 'trench', 'flare', 'ridge', 'vent', 'pillar', 'gale', 'spark'], own: ['vent', 'pillar', 'fissure', 'flare'],
+  cinder: { name: 'The Cinderhand', icon: '🌋', color: '#ff9a4d', touch: ['beckon'], build: 'kiln', work: 'levee', great: 'skyfall', deck: ['flare', 'flare', 'vent', 'pillar', 'gale', 'spark', 'spring', 'fissure'], own: ['vent', 'pillar', 'fissure', 'flare'],
     text: 'Once a turn, call the mountain’s lava to a place.', law: 'They walk straight into it, and what cools is new land. Buildings on rock never burn. The rest do.', vows: [['mouths', 'steam'], ['newland', 'stonework']] },
-  green: { name: 'The Greenhand', icon: '🌳', color: '#8fe07a', touch: ['sow'], build: 'hive', work: 'plant', deck: ['bramble', 'bramble', 'bramble', 'ridge', 'ridge', 'trench', 'spring', 'gale'], own: ['bramble', 'bloom', 'wake', 'spring'],
+  green: { name: 'The Greenhand', icon: '🌳', color: '#8fe07a', touch: ['sow'], build: 'hive', work: 'plant', great: 'wild', deck: ['bramble', 'bramble', 'bloom', 'wake', 'spring', 'gale', 'frost', 'quake'], own: ['bramble', 'bloom', 'wake', 'spring'],
     text: 'Once a turn, spread the forest from where it already grows.', law: 'Dark, thick green grabs what walks in, for 1 damage, and tears. It grows back by itself. It also burns.', vows: [['thorns', 'sprout'], ['oldgrowth', 'orchard']] },
 }
 export const COMMON = ['ridge', 'trench', 'gale', 'spark', 'frost', 'lift', 'quake']
