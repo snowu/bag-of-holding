@@ -19,7 +19,7 @@ body { background: #0b1a30; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 #hud { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; font: 600 14px system-ui; color: #fff; text-shadow: 0 1px 3px #000a; }
 #hud[hidden], #toys[hidden] { display: none; }
-#top { padding: calc(10px + env(safe-area-inset-top)) 44px 0; text-align: center; }
+#top { padding: calc(10px + env(safe-area-inset-top)) 44px 0; text-align: center; text-shadow: 0 1px 5px #061022d0, 0 0 2px #061022; }
 #goal { font-weight: 800; font-size: 15px; }
 #need { font-size: 12px; font-weight: 500; opacity: .85; margin: 1px 0 6px; }
 #cast { display: flex; justify-content: center; gap: 4px; }
@@ -60,6 +60,25 @@ body { background: #0b1a30; }
 .playing #time, .playing #hand, .playing #act, .playing #toys { visibility: hidden; }
 .choice b > i { float: right; font: 700 13px system-ui; color: #ffd98a; }
 .choice .big { float: left; font-size: 30px; margin: 0 12px 0 0; line-height: 1.15; }
+kbd { display: none; }
+/* a big screen: one compact dock, not a bar as wide as the desk */
+@media (min-width: 760px) and (min-height: 520px) {
+  #top { padding-top: 14px; } #goal { font-size: 19px; } #need { font-size: 14px; margin: 2px 0 9px; } #cast { gap: 6px; } #cast div { min-width: 46px; font-size: 13px; padding: 4px 6px; } .dusk #cast div { min-width: 38px; } #light { font-size: 15px; margin-top: 9px; }
+  #bot { width: 640px; margin: 0 auto 18px; padding: 10px 16px 16px; gap: 11px; border-radius: 22px; background: #0a182ccc; border: 1px solid #ffffff1f; box-shadow: 0 14px 44px #0007; backdrop-filter: blur(12px); transition: background .2s, border-color .2s; }
+  .playing #bot { background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; }
+  #tip { font-size: 14px; min-height: 38px; align-items: center; } #tip > span:not([style]):not(:empty) { background: none; padding: 0; } .playing #tip > span:not(:empty) { background: #0b1628cc; padding: 6px 12px; }
+  #scrub { height: 32px; } #scrub b { height: 23px; } #scrub, .card, #act button, #nights button, #toys button { cursor: pointer; }
+  #hand { gap: 9px; min-height: 104px; } .card, #palette .card { flex: 0 0 82px; height: 104px; font-size: 12.5px; padding: 9px 2px 8px; } .tight .card { flex-basis: 76px; font-size: 11.5px; } .card .ic { font-size: 34px; line-height: 44px; } .card .dm { top: 34px; right: 5px; }
+  #hand.many .card { flex: 0 0 76px; }
+  #act button { height: 44px; transition: filter .12s, transform .12s; } #undo { width: 84px; } #bag { width: 64px; } #touch button { width: 78px; position: relative; } #go { flex: 0 0 210px; margin-left: auto; font-size: 15px !important; }
+  #nights { gap: 10px; } #nights button { flex: 0 1 190px; padding: 10px 8px; font-size: 14px; } #nights small { font-size: 12px; }
+  #great { right: auto; left: calc(100% + 16px); bottom: 0; width: 88px; height: 88px; border-radius: 44px; cursor: pointer; } #great span { font-size: 34px; line-height: 38px; } #great small { font-size: 12px; }
+}
+@media (min-width: 760px) and (max-width: 870px) { #great { left: auto; right: 0; bottom: calc(100% + 12px); } }
+@media (hover: hover) and (pointer: fine) and (min-width: 760px) {
+  .card:hover { transform: translateY(-5px); border-color: var(--k); } .card.on, .card.on:hover { transform: translateY(-9px); } #act button:not(:disabled):hover, #nights button:hover { filter: brightness(1.2); }
+  kbd { display: block; position: absolute; left: 6px; bottom: 3px; font: 700 10px system-ui; opacity: .5; } .card .nm { padding-bottom: 7px; } .card kbd { left: 0; right: 0; bottom: 3px; text-align: center; } #touch kbd { left: auto; right: 5px; top: 4px; bottom: auto; } #great kbd { left: 0; right: 0; bottom: 7px; text-align: center; }
+}
 </style>
 </head>
 <body>

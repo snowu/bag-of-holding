@@ -44,3 +44,10 @@ canvas { display: block; position: fixed; inset: 0; }
 .overlay.tall { justify-content: flex-start; }
 .overlay > * { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .routemap .node.open circle { animation: none; stroke-width: 6; } }
+
+/* With a mouse and room to spare: choices side by side, and things that answer the pointer. */
+@media (min-width: 900px) {
+  .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; width: min(960px, 100%); } .choice { flex: 0 1 304px; padding: 16px 18px; }
+  .overlay.tall { justify-content: safe center; gap: 18px; } .overlay h2 { font-size: 32px; } .overlay p { font-size: 17px; } .overlay p.sub { font-size: 14px; }
+}
+@media (hover: hover) { .btn, .choice { transition: transform .1s, filter .12s, border-color .12s, background .12s; } .btn:hover { filter: brightness(1.12); } .choice:not(:disabled):hover { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.11); } .home:hover, .mute:hover { opacity: 1; } .mute { cursor: pointer; } }
