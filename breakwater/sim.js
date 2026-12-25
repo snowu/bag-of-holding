@@ -16,12 +16,14 @@ export const FOES = {
   wader: { name: 'Wader', hp: 2, speed: 3.7, ford: 1.3, mass: 1, climb: 1.2, dig: 1.5, size: 1, color: '#7fd6c2', text: 'Walks out of the sea at the nearest roof. Sweeps away easily, and drowns out of its depth.' },
   stilt: { name: 'Stilt', hp: 2, speed: 3, ford: 4.6, mass: 1.6, climb: 2.4, dig: 1, size: 1.5, color: '#c9b6ff', text: 'Long legs. Deep water means nothing to it, but it falls badly.' },
   shell: { name: 'Shellback', hp: 5, speed: 2.3, ford: 2.4, mass: 6, climb: 1, dig: 3.2, size: 1.7, color: '#ffb27a', text: 'Too heavy to wash away. Goes through walls rather than over them.' },
-  ember: { name: 'Cinderling', hp: 2, speed: 4.2, ford: 0.3, mass: 0.7, climb: 1.7, dig: 0.8, size: 0.9, hot: true, color: '#ff7a4d', text: 'Lights every plant it touches. Lava suits it. Water does not.' },
+  ember: { name: 'Cinderling', hp: 2, speed: 4.2, ford: 0.3, mass: 0.7, climb: 1.7, dig: 0.8, size: 0.9, hot: true, color: '#ff7a4d', maker: 'fire', text: 'Throws itself into thick forest near your buildings. A grove standing apart fools it. Water kills it.' },
+  delver: { name: 'Delver', hp: 3, speed: 3, ford: 99, mass: 3, climb: 9, dig: 0, size: 1.2, maker: 'canal', color: '#e8bd7e', text: 'Cuts a canal to your lowest building, and the sea follows. Rock stops it.' },
+  mason: { name: 'Mason', hp: 3, speed: 3.1, ford: 2, mass: 1.6, climb: 1.2, dig: 0, size: 1.1, maker: 'dam', color: '#d3cbb8', text: 'Dams your wheel’s stream, walls in the volcano, and ramps over walls.' },
   eel: { name: 'Eel', hp: 3, speed: 5.6, ford: 99, mass: 2.2, climb: 0.7, dig: 0, size: 1.2, swim: true, color: '#6fb7ff', text: 'Swims anywhere there is water and bites from it. Dies on dry ground.' },
   bell: { name: 'Tide Bell', hp: 3, speed: 0, ford: 99, mass: 99, climb: 0, dig: 0, size: 1.4, still: true, color: '#ffe08a', text: 'Rings the sea half a step higher every turn it stands.' },
   crab: { name: 'Old Barnacle', hp: 15, speed: 2.5, ford: 6, mass: 30, climb: 1.4, dig: 6, size: 4, boss: true, color: '#ff9a8a', text: 'It has eaten nine lighthouses. Too heavy to move. Drop it, burn it, or bring down lightning.' },
 }
-export const blank = () => { const S = {}; for (const k of LAYERS) S[k] = new Float32Array(M); return Object.assign(S, { sea: SEA, turn: 0, seed: 1, uid: 1, things: [], builds: [], script: [], springs: [], vents: [], way: null, gift: 0, from: 0, biome: 0, goal: 'hold', turns: 5, peak: null, kills: 0, relics: [] }) }
+export const blank = () => { const S = {}; for (const k of LAYERS) S[k] = new Float32Array(M); return Object.assign(S, { sea: SEA, turn: 0, seed: 1, uid: 1, things: [], builds: [], script: [], springs: [], vents: [], way: null, gift: 0, dead: {}, from: 0, biome: 0, goal: 'hold', turns: 5, peak: null, kills: 0, relics: [] }) }
 export function clone(S) { const o = { ...S, things: S.things.map((t) => ({ ...t })), builds: S.builds.map((b) => ({ ...b })), springs: S.springs.map((q) => ({ ...q })), vents: (S.vents || []).map((q) => ({ ...q })) }; for (const k of LAYERS) o[k] = S[k].slice(); return o }
 // Saved at 16 bits. simulate() rounds the same way at the end of each turn, so a
 // reloaded island behaves exactly like one that was never closed.
@@ -46,11 +48,11 @@ export function shot(S, sea = S.sea, t = 0) {
     if (s < -50) { let q = 0, n = 0; const x = i % N, y = (i / N) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const h = srf[Y * N + X]; if (h > -50) { q += h; n++ } } s = n ? Math.min(top - 0.04, q / n) : top - 0.7 }
     const o = i * 4; A[o] = g[i]; A[o + 1] = s; A[o + 2] = l[i]; A[o + 3] = c[i]; const dd = Math.max(0.35, w[i]); B[o] = v[i] * 255; B[o + 1] = f[i] * 255; B[o + 2] = clamp(128 + fx[i] / dd * 12, 0, 255); B[o + 3] = clamp(128 + fy[i] / dd * 12, 0, 255); C[i] = r[i] * 255
   }
-  return { t, A, B, C, sea, u: S.things.filter((t) => t.hp > 0).map((t) => [t.id, t.k, t.x, t.y, t.z, t.hp, t.ang, t.st]), b: S.builds.map((b) => [b.id, b.k, b.x, b.y, b.z, b.hp, b.on ? 1 : 0]) }
+  return { t, A, B, C, sea, u: S.things.filter((t) => t.hp > 0).map((t) => [t.id, t.k, t.x, t.y, t.z, t.hp, t.ang, t.st, t.goal || null]), b: S.builds.map((b) => [b.id, b.k, b.x, b.y, b.z, b.hp, b.on ? 1 : 0]) }
 }
 
 export function simulate(S0, plays, { frames = true, relics = S0.relics || [] } = {}) {
-  const S = clone(S0), way = S.way, { g, w, l, c, v, f, r: rk, fx, fy } = S, has = (r) => relics.includes(r)
+  const S = clone(S0); S.dead = { ...S.dead }; const way = S.way, { g, w, l, c, v, f, r: rk, fx, fy } = S, has = (r) => relics.includes(r)
   const H = new Float32Array(M), k = new Float32Array(M), ev = [], out = [], fxs = [], scorch = []
   const foresee = S.script.filter((e) => e.turn === S.turn); const boil = new Int32Array(M).fill(-999); let call = null, step = 0, wind = [], seaNow = S.sea, field = {}, lastField = {}
   const T = () => step * DT, say = (type, o) => ev.push({ t: T(), type, ...o })
@@ -58,7 +60,7 @@ export function simulate(S0, plays, { frames = true, relics = S0.relics || [] } 
   const waves = foresee.filter((e) => e.k === 'wave'), rain = foresee.find((e) => e.k === 'rain'), rise = foresee.filter((e) => e.k === 'rise').reduce((a, e) => a + e.d, 0)
   const G = 58 * DT, DAMP = 0.972
 
-  function hurt(o, n, why) { if (o.hp <= 0) return; o.hp -= n; say('hurt', { id: o.id, x: o.x, y: o.y, n, why, hp: o.hp }); if (o.hp <= 0) { o.hp = 0; if (o.foe) { S.kills++; const z = ix(o.x, o.y); if (why === 'drown' && has('lastbreath')) S.gift = 1; if (has('sprout') && w[z] < 0.5) disc(o.x, o.y, 5, (i) => { if (w[i] < 0.5 && l[i] < 0.02) v[i] = 1 }); say('death', { id: o.id, k: o.k, x: o.x, y: o.y, why }) } else say('ruin', { id: o.id, k: o.k, x: o.x, y: o.y, why }) } }
+  function hurt(o, n, why) { if (o.hp <= 0) return; o.hp -= n; say('hurt', { id: o.id, x: o.x, y: o.y, n, why, hp: o.hp }); if (o.hp <= 0) { o.hp = 0; if (o.foe) { S.kills++; S.dead[why] = (S.dead[why] || 0) + 1; const z = ix(o.x, o.y); if (why === 'drown' && has('lastbreath')) S.gift = 1; if (has('sprout') && w[z] < 0.5) disc(o.x, o.y, 5, (i) => { if (w[i] < 0.5 && l[i] < 0.02) v[i] = 1 }); say('death', { id: o.id, k: o.k, x: o.x, y: o.y, why }) } else { say('ruin', { id: o.id, k: o.k, x: o.x, y: o.y, why }); const L = o.k === 'house' && way && S.builds.find((b) => b.k === 'light' && b.hp > 0); if (L) hurt(L, 1, 'roof') } } } // a lost roof dims the light
   const live = () => S.things.filter((t) => t.hp > 0), stand = () => S.builds.filter((b) => b.hp > 0)
   const near = (x, y, r, fn) => { for (const t of S.things) if (t.hp > 0 && Math.hypot(t.x - x, t.y - y) <= r + FOES[t.k].size * 0.4) fn(t) }
   function disc(x, y, r, fn) { for (let j = Math.max(1, Math.ceil(y - r)); j <= Math.min(N - 2, y + r); j++) for (let i = Math.max(1, Math.ceil(x - r)); i <= Math.min(N - 2, x + r); i++) { const d = Math.hypot(i - x, j - y); if (d <= r) fn(j * N + i, d / r, i, j) } }
@@ -124,17 +126,27 @@ export function simulate(S0, plays, { frames = true, relics = S0.relics || [] } 
 
   // ---- the walkers. Dijkstra out from every roof; steep, deep and hot ground costs more
   const heapN = new Int32Array(M * 6), heapC = new Float32Array(M * 6)
+  // What the makers are after. Worked out again every second, and drawn for the player.
+  const aim = {}
+  function goal(kind) {
+    if (kind === 'delver') { let b = null, v = 1e9; for (const q of stand()) { if (ground(S, q.x, q.y) < S.sea - 1.6) continue; const e = ground(S, q.x, q.y) + (q.k === 'light' ? 3 : 0) + q.id * 0.001; if (e < v) { v = e; b = q } } return b && { x: b.x, y: b.y, k: 'canal' } }
+    if (kind === 'mason') {
+      let best = null; for (const b of stand()) if (b.k === 'wheel') disc(b.x, b.y, 9, (i, q, x, y) => { if (q < 0.45 || w[i] < 0.06 || g[i] < S.sea + 0.5 || g[i] < ground(S, b.x, b.y)) return; const e = Math.hypot(fx[i], fy[i]); if (e > DRY * 0.7 && (!best || e > best.e)) best = { e, x, y, k: 'dam' } }); if (best) return best
+      if (S.peak) { let n = 0; disc(S.peak.x, S.peak.y, 9, (i) => { if (l[i] > 0.05) n++ }); if (n > 12 || way === 'cinder') { disc(S.peak.x, S.peak.y, 8, (i, q, x, y) => { if (q < 0.6 || g[i] < S.sea) return; if (!best || g[i] < best.e) best = { e: g[i], x, y, k: 'dam' } }); if (best && best.e < ground(S, S.peak.x, S.peak.y) + 3) return best } } return null
+    }
+    let best = null; for (const b of stand()) disc(b.x, b.y, 15, (i, q, x, y) => { if (v[i] < 0.6 || f[i] || w[i] > 0.05 || (x + y) % 2) return; const e = v[i] + (v[i - 1] + v[i + 1] + v[i - N] + v[i + N]) * 0.5 - Math.hypot(x - S.peak.x, y - S.peak.y) * 0.03; if (!best || e > best.e) best = { e, x, y, k: 'fire' } }); return best
+  }
   function flow(kind) {
     const F = FOES[kind], D = new Float32Array(M).fill(1e9), done = new Uint8Array(M); let n = 0
     const push = (i, d) => { if (n >= heapN.length) return; let q = n++; while (q) { const p = (q - 1) >> 1; if (heapC[p] <= d) break; heapN[q] = heapN[p]; heapC[q] = heapC[p]; q = p } heapN[q] = i; heapC[q] = d }
-    for (const b of stand()) { const i = ix(b.x, b.y); D[i] = b.k === 'light' ? 3 : 0; push(i, D[i]) }
+    const A = aim[kind] = F.maker ? goal(kind) : null; if (A) { const i = ix(A.x, A.y); D[i] = 0; push(i, 0) } else for (const b of stand()) { const i = ix(b.x, b.y); D[i] = b.k === 'light' ? 3 : 0; push(i, D[i]) }
     while (n) {
       const i = heapN[0], d = heapC[0]; n--; if (n) { const li = heapN[n], lc = heapC[n]; let q = 0; for (;;) { let m = q * 2 + 1; if (m >= n) break; if (m + 1 < n && heapC[m + 1] < heapC[m]) m++; if (heapC[m] >= lc) break; heapN[q] = heapN[m]; heapC[q] = heapC[m]; q = m } heapN[q] = li; heapC[q] = lc }
       if (done[i]) continue; done[i] = 1; const x = i % N, y = (i / N) | 0
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue; const X = x + dx, Y = y + dy; if (X < 1 || Y < 1 || X >= N - 1 || Y >= N - 1) continue
         const j = Y * N + X, s = (g[i] + c[i] - g[j] - c[j]) / (dx && dy ? 1.41 : 1); let q = dx && dy ? 1.41 : 1 // walking j → i, so s is the climb
-        if (F.swim) { if (w[j] < 0.5) q += 26 } else { if (s > F.climb) q += F.dig ? (s - F.climb) * 9 / F.dig + 2 : 60; if (s < -3) q += 3; if (w[j] > F.ford) q += 14; q += v[j] * 0.7 }
+        if (F.maker === 'canal') { q += Math.max(0, g[j] - S.sea) * 0.2; if (rk[j] > 0.6) continue } else if (F.swim) { if (w[j] < 0.5) q += 26 } else { if (s > F.climb) q += F.dig ? (s - F.climb) * 9 / F.dig + 2 : F.maker === 'dam' ? (s - F.climb) * 3 + 2 : 60; if (s < -3) q += 3; if (w[j] > F.ford) q += 14; q += v[j] * 0.7 }
         if (l[j] > 0.08 && !F.hot) q += way === 'cinder' ? 3 : 25; if (f[j] > 0.2 && !F.hot) q += 5
         const e = Math.fround(d + q); if (e < D[j]) { D[j] = e; push(j, e) }
       }
@@ -162,14 +174,17 @@ export function simulate(S0, plays, { frames = true, relics = S0.relics || [] } 
     let mx = 0, my = 0
     if (t.ice > 0) { t.ice -= DT; t.st = 4 } else if (t.held > 0) { t.held -= DT; t.st = 6 } else if (!F.still && t.st !== 3) {
       let b = null, bd = 1e9; for (const q of stand()) { const d = Math.hypot(q.x - t.x, q.y - t.y); if (d < bd) { bd = d; b = q } }
-      const reach = 1.5 + F.size * 0.55 + (F.swim ? 2.2 : 0)
-      if (b && bd < reach && Math.abs(b.z - t.z) < 3.2 + F.size) { t.ang = Math.atan2(b.y - t.y, b.x - t.x); t.st = t.st === 2 ? 2 : 1; t.cd -= DT; if (t.cd <= 0) { t.cd = 4.2; hurt(b, F.boss ? 2 : 1, t.k); say('bite', { x: b.x, y: b.y }) } } else if (b && t.st !== 2) {
+      const reach = 1.5 + F.size * 0.55 + (F.swim ? 2.2 : 0), A = aim[t.k]; t.goal = A ? [A.x, A.y, A.k] : null
+      if (F.maker === 'canal') { const floor = S.sea - (way === 'tide' ? 2.4 : 1.5); let cut = 0; disc(t.x + Math.cos(t.ang), t.y + Math.sin(t.ang), 1.8, (z) => { if (g[z] > floor && rk[z] < 0.6) { g[z] -= Math.min(g[z] - floor, (way === 'green' ? 8 - 5 * v[z] : 8) * DT); v[z] *= 0.9; cut = 1 } }); if (cut) { t.st = 5; if (step % 12 === 0) say('dig', { x: t.x + Math.cos(t.ang), y: t.y + Math.sin(t.ang) }) } }
+      if (A && A.k === 'fire' && Math.hypot(A.x - t.x, A.y - t.y) < 1.8) { disc(t.x, t.y, 2, (z) => { if (v[z] > 0.1) f[z] = Math.max(f[z], 0.6) }); hurt(t, 9, 'spent'); return }
+      if (A && A.k === 'dam' && (t.dams || 0) < 2 && Math.hypot(A.x - t.x, A.y - t.y) < 3.4 && !t.site) t.site = [A.x, A.y, 0]
+      if (t.site) { const q = t.site; q[2] += DT; t.st = 5; t.ang = Math.atan2(q[1] - t.y, q[0] - t.x); disc(q[0], q[1], 3, (z, d) => { g[z] += 5 * (1 - d * d) * DT / 2.4 }); if (step % 12 === 0) say('dig', { x: q[0], y: q[1] }); if (q[2] > 2.4) { t.site = null; t.dams = (t.dams || 0) + 1; say('dam', { x: q[0], y: q[1] }) } } else if (F.maker !== 'canal' && b && bd < reach && Math.abs(b.z - t.z) < 3.2 + F.size) { t.ang = Math.atan2(b.y - t.y, b.x - t.x); t.st = t.st === 2 ? 2 : 1; t.cd -= DT; if (t.cd <= 0) { t.cd = 4.2; hurt(b, F.boss ? 2 : 1, t.k); say('bite', { x: b.x, y: b.y }) } } else if (b && t.st !== 2) {
         t.cd = Math.min(1.3, Math.max(0.9, t.cd)); const D = field[t.k]; let best = D[i], bx = 0, by = 0; const X = i % N, Y = (i / N) | 0
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x2 = X + dx, y2 = Y + dy; if (x2 < 0 || y2 < 0 || x2 >= N || y2 >= N) continue; const d = D[y2 * N + x2]; if (d < best) { best = d; bx = x2; by = y2 } }
         if (best < D[i]) {
           const a = Math.atan2(by - t.y, bx - t.x), j = by * N + bx, s = (g[j] + c[j] - g[i] - c[i]) / Math.max(1, Math.hypot(bx - X, by - Y)); let da = a - t.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); t.ang += clamp(da, -0.3, 0.3)
-          let sp = F.speed * (dep > 0.5 && !F.swim ? 0.65 : 1) * (1 - 0.35 * v[i]) * (F.swim && dep < 0.4 ? 0.12 : 1)
-          if (s > F.climb && !F.swim) { sp *= 0.22; t.st = 5; const q = F.dig * DT; disc(bx, by, 0.6 + F.size * 0.5, (z) => { if (g[z] + c[z] > g[i] - 0.2) { if (c[z] > 0) c[z] = Math.max(0, c[z] - q); else { g[z] -= q * (1 - 0.7 * rk[z]) } } }); if (step % 12 === 0) say('dig', { x: bx, y: by }) }
+          let sp = F.speed * (t.st === 5 && F.maker === 'canal' ? 0.55 : 1) * (dep > 0.5 && !F.swim && F.maker !== 'canal' ? 0.65 : 1) * (1 - 0.35 * v[i]) * (F.swim && dep < 0.4 ? 0.12 : 1)
+          if (s > F.climb && !F.swim && F.maker !== 'canal') { sp *= F.maker === 'dam' ? 0.5 : 0.22; t.st = 5; if (F.maker === 'dam') disc(t.x, t.y, 1.7, (z, d) => { if (g[z] < g[j] - 0.2) g[z] += 5 * (1 - d * 0.5) * DT }); const q = F.dig * DT; disc(bx, by, 0.6 + F.size * 0.5, (z) => { if (g[z] + c[z] > g[i] - 0.2) { if (c[z] > 0) c[z] = Math.max(0, c[z] - q); else { g[z] -= q * (1 - 0.7 * rk[z]) } } }); if (step % 12 === 0) say('dig', { x: bx, y: by }) }
           mx = Math.cos(a) * sp; my = Math.sin(a) * sp
         }
       }
@@ -190,7 +205,7 @@ export function simulate(S0, plays, { frames = true, relics = S0.relics || [] } 
   for (const b of S.builds) { b.run = 0; b.on = false }
   const fields = () => { field = {}; for (const kd of new Set(live().filter((t) => !FOES[t.k].still).map((t) => t.k))) field[kd] = flow(kd) }
   const talus = () => { if (step % 4 === 0) slump() }, bodies = (move) => { for (const t of S.things) if (t.hp > 0) { if (move) walk(t); else { const zg = ground(S, t.x, t.y); if (t.z < zg) t.z = zg; else if (t.z > zg + 0.25) t.top = Math.max(t.top ?? t.z, t.z) } } for (const b of S.builds) if (move) house(b); else { const zg = ground(S, b.x, b.y); if (b.z < zg) b.z = zg } }
-  for (const t of S.things) { t.caught = t.torn = 0; t.rip = t.held = 0 }
+  for (const t of S.things) { t.site = null; t.caught = t.torn = 0; t.rip = t.held = 0 }
   if (frames) frame()
   for (const p of plays) { // each card gets half a second of its own, while everything alive holds its breath
     const C = CARDS[p.id]; const mem = {}; say('cast', { card: p.id, x: p.pts[0]?.[0], y: p.pts[0]?.[1] })
@@ -204,7 +219,7 @@ export function simulate(S0, plays, { frames = true, relics = S0.relics || [] } 
     for (const p of S.vents) if (q < 110) disc(p.x, p.y, 1.7, (i) => { l[i] += p.p })
     for (const e of foresee) if ((e.k === 'erupt' || e.k === 'ooze') && q < e.for * 30) disc(S.peak.x, S.peak.y, 2.2, (i) => { l[i] += e.p * DT })
     for (const e of fxs) if (q < e.for) e.run(q)
-    if (q % 32 === 31) fields()
+    if (q % 40 === 39) fields()
     water(true); talus(); if (step % 2 === 0) lava(); if (step % 6 === 0) burn(); bodies(true); step++
     if (frames && step % KEY === 0) frame()
   }
