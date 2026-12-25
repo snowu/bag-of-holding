@@ -245,7 +245,7 @@ function happen(e) { // one event, as light, sound and noise
 }
 const hits = {}; let hurry = 0
 function blend(a, b, k) { const by = new Map(b.u.map((u) => [u[0], u])); return { u: a.u.map((u) => { const v = by.get(u[0]); if (!v) return u; let d = v[6] - u[6]; d = Math.atan2(Math.sin(d), Math.cos(d)); return [u[0], u[1], u[2] + (v[2] - u[2]) * k, u[3] + (v[3] - u[3]) * k, u[4] + (v[4] - u[4]) * k, u[5], u[6] + d * k, v[7], v[8] || u[8], u[9]] }), b: a.b.map((h, i) => { const v = b.b[i]; return [h[0], h[1], h[2], h[3], h[4] + (v[4] - h[4]) * k, h[5], h[6]] }), d: (a.d || []).map((u) => { const v = (b.d || []).find((q) => q[0] === u[0]); return v ? [u[0], u[1], u[2] + (v[2] - u[2]) * k, u[3] + (v[3] - u[3]) * k, u[4] + (v[4] - u[4]) * k, u[5] + (v[5] - u[5]) * k, u[6]] : u }), sea: a.sea + (b.sea - a.sea) * k } }
-let loaded = -1, loadedF = null, slow = 0, frames = 0, wake = 0, crash = 0
+let loaded = -1, loadedF = null, best = 1, slow = 0, frames = 0, wake = 0, crash = 0
 function update(dt) {
   // eased in seconds, so a slow phone settles as fast
   frame(dt)
@@ -256,7 +256,9 @@ function update(dt) {
   if (mode === 'play' && F) { view = Math.min(F.out.length - 1, view + dt * speed * (now < drag ? 0.22 : 1) / (KEY * DT)); const t = view * KEY * DT; for (const e of F.ev) if (e.t >= evAt && e.t < t + 0.001) happen(e); evAt = t + 0.001; if (view >= F.out.length - 1) { for (const e of F.ev) if (e.t >= evAt) happen(e); settled() } }
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vh -= p.g * dt; p.h += p.vh * dt; if (p.grow) p.r += p.grow * dt; if (p.t > p.life) parts.splice(i, 1) }
   gfx.cam.shake *= Math.exp(-dt * 6); flash *= Math.exp(-dt * 7); if (note && now > note.until) { note = null; tip() } A.music()
-  frames++; slow = slow * 0.95 + dt * 0.05; if (frames > 90 && slow > 0.03 && gfx.qual > 0.55) { gfx.quality(gfx.qual * 0.82); frames = 0 }
+  // a phone that cannot keep up gets fewer pixels; a hiccup does not cost sharpness for good
+  frames++; slow = slow * 0.98 + Math.min(dt, 0.05) * 0.02
+  if (frames > 150 && slow > 0.032 && gfx.qual > 0.6) { best = Math.min(best, gfx.qual * 0.95); gfx.quality(gfx.qual * 0.85); frames = 0; slow = 0.02 } else if (frames > 400 && slow < 0.0185 && gfx.qual < best - 0.04) { gfx.quality(Math.min(best, gfx.qual * 1.12)); frames = 0 }
 }
 const foeAng = (a) => Math.PI / 2 - a
 function render() {
