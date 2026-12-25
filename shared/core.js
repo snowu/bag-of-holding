@@ -262,18 +262,21 @@ export function offline(root = '../', { always = false } = {}) {
   })
 }
 
-let deferred = null
+let deferred = null, always = null
 const installListeners = new Set()
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; installListeners.forEach((f) => f(true)) })
+window.addEventListener('beforeinstallprompt', (e) => { if (!always) e.preventDefault(); deferred = e; installListeners.forEach((f) => f(true)) })
 window.addEventListener('appinstalled', () => { deferred = null; installListeners.forEach((f) => f(false)) })
 // Shows `button` only while Chrome is offering an install; clicking prompts.
-export function installButton(button) {
+// With `help`, the button stays up in every browser (unless this is the installed
+// app), Chrome may also show its own prompt, and a click it can't answer calls help.
+export function installButton(button, help) {
   if (!button) return
-  const show = (on) => { button.hidden = !on }
+  always = help
+  const show = (on) => { button.hidden = help ? standalone() : !on }
   show(!!deferred)
   installListeners.add(show)
   button.addEventListener('click', async () => {
-    if (!deferred) return
+    if (!deferred) return help?.()
     const e = deferred; deferred = null; show(false)
     e.prompt()
     try { await e.userChoice } catch {}

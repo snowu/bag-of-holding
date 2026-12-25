@@ -20,6 +20,11 @@ h1 { margin: 0; font: 400 clamp(32px, 5vw, 60px)/1 "Archivo Black", Impact, sans
 header p { margin: 8px 0 0; font-size: 17px; color: #c4bdb5; }
 #install { border: 0; border-radius: 10px; min-height: 44px; padding: 0 18px; font: 600 16px Figtree, system-ui, sans-serif; background: #f4f0ea; color: #141213; }
 #install[hidden] { display: none; }
+#how { max-width: min(420px, calc(100vw - 28px)); border: 0; border-radius: 14px; padding: 22px 24px; background: #f4f0ea; color: #141213; font-size: 17px; }
+#how::backdrop { background: #000a; }
+#how h2 { font-size: 24px; }
+#how p { margin: 12px 0 18px; }
+#how button { border: 0; border-radius: 10px; min-height: 44px; padding: 0 18px; font: inherit; font-weight: 600; background: #141213; color: #f4f0ea; }
 ul { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(10px, 1vw, 16px); grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: clamp(250px, 24vw, 350px); }
 li:first-child { grid-area: span 2 / span 2; }
 li:last-child { grid-column: span 2; }
@@ -47,13 +52,27 @@ footer a { color: inherit; display: inline-block; padding-block: 10px; }
 </head>
 <body>
 <header><div><h1>Bag of Holding</h1><p>Quick games. More of them than should fit.</p></div><button id="install" hidden>Install</button></header>
+<dialog id="how" aria-labelledby="how-title"><h2 id="how-title">Install Bag of Holding</h2><p></p><form method="dialog"><button>Got it</button></form></dialog>
 <main><ul id="list"></ul></main>
 <footer><p id="status">Saving for offline…</p><a href="https://snowu.github.io/">More from snowu</a></footer>
 <script type="module">
   import { GAMES } from './games.js'
   import { offline, installButton } from './shared/core.js'
   offline('./', { always: true })
-  installButton(document.getElementById('install'))
+  // What to do in a browser that has no install prompt for us to open.
+  const steps = () => {
+    const ua = navigator.userAgent, phone = /Android/.test(ua)
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'Tap the Share button, then “Add to Home Screen”. If you don’t see it, open this page in Safari.'
+    if (/Firefox/.test(ua)) return phone ? 'Open the ⋮ menu and tap “Add app to Home screen” or “Install”.' : 'Firefox can’t install this one here. Open the page in Chrome or Edge instead.'
+    if (/Macintosh/.test(ua) && !/Chrome|Edg/.test(ua)) return 'In the menu bar, choose File, then “Add to Dock”.'
+    return phone ? 'Open the ⋮ menu and tap “Add to Home screen” or “Install app”. If it says “Open Bag of Holding”, it is already installed.'
+      : 'Look for the install icon at the end of the address bar, or for “Install” in the browser menu. If it says “Open in app”, it is already installed.'
+  }
+  installButton(document.getElementById('install'), () => {
+    const how = document.getElementById('how')
+    how.querySelector('p').textContent = steps()
+    how.showModal()
+  })
   document.getElementById('list').innerHTML = GAMES.map((g) => `<li><a href="./${g.id}/" style="--c:${g.color};--bg:${g.bg}"><img src="./shared/tiles/${g.id}.jpg" alt="" width="1080" height="810"><div><h2 style="font-family:'${g.font}',Impact,sans-serif;font-weight:${g.weight || 400};zoom:${g.scale || 1}">${g.name}</h2><p>${g.blurb}</p></div></a></li>`).join('')
   const status = document.getElementById('status')
   async function check() {
