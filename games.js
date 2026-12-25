@@ -7,7 +7,8 @@ export const GAMES = [
     "color": "#6fd0ff",
     "orientation": "portrait",
     "blurb": "Hold one island for nine nights. Raise hills, call waves, and see the turn before it happens.",
-    "font": "Alfa Slab One"
+    "font": "Texturina",
+    "weight": 800
   },
   {
     "id": "carom",
