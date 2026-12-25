@@ -1,6 +1,6 @@
 // Breakwater in a real browser, by touch: the lesson, a day's building, a whole run
 // through the menus, and a look at each season.
-// Usage: node tools/breakwater-ui.mjs [fingers|lesson|day|run|seas|ways|old|makers|learnt]
+// Usage: node tools/breakwater-ui.mjs [fingers|lesson|day|run|seas|ways|old|makers|learnt|pieces]
 import { harness } from './harness.mjs'
 const h = await harness(); let fails = 0
 const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) fails++ }
@@ -72,8 +72,8 @@ async function ways() { // each hand: its colours at dusk, its touch by finger, 
   }))
 }
 async function old() { // a run saved before there were hands still opens
-  const p = await h.open('breakwater', V); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p); await p.click('#go'); await ready(p); await p.evaluate(() => { const R = __bw.save.get('home'); delete R.way; delete R.isle.way; delete R.isle.vents; delete R.isle.gift; R.deck.push({ id: 'mend', up: false }, { id: 'ebb', up: false }); R.isle.hand = [{ id: 'ridge', up: false }, { id: 'mend', up: false }, { id: 'ebb', up: true }]; __bw.save.set('home', R) })
-  await p.reload(); await p.waitForTimeout(400); await p.click('#resume'); await ready(p); check(await p.evaluate(() => __bw.R.way === 'tide' && __bw.R.deck.every((c) => c.id !== 'mend' && c.id !== 'ebb')), "yesterday's run goes on, as the Tidehand"); await p.click('#go'); await p.evaluate(() => { __bw.view = 1e9 }); await p.waitForFunction(() => __bw.S.turn >= 1 && __bw.mode !== 'play', null, { timeout: 20000 }); check(true, 'and plays its next turn')
+  const p = await h.open('breakwater', V); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p); await p.click('#go'); await ready(p); await p.evaluate(() => { const R = __bw.save.get('home'); delete R.way; delete R.isle.way; delete R.isle.vents; delete R.isle.gift; R.deck.push({ id: 'mend', up: false }, { id: 'ebb', up: false }, { id: 'bulwark', up: false }); R.isle.hand = [{ id: 'ridge', up: false }, { id: 'mend', up: false }, { id: 'ebb', up: true }]; __bw.save.set('home', R) })
+  await p.reload(); await p.waitForTimeout(400); await p.click('#resume'); await ready(p); check(await p.evaluate(() => __bw.R.way === 'tide' && __bw.R.deck.length === 11 && __bw.R.deck.every((c) => !['mend', 'ebb', 'bulwark'].includes(c.id)) && __bw.R.deck.some((c) => c.id === 'ridge' && c.up)), "yesterday's run goes on, as the Tidehand"); await p.click('#go'); await p.evaluate(() => { __bw.view = 1e9 }); await p.waitForFunction(() => __bw.S.turn >= 1 && __bw.mode !== 'play', null, { timeout: 20000 }); check(true, 'and plays its next turn')
 }
 async function makers() { // the digging, damming and burning ones, met for the first time
   await Promise.all([['delver', 0], ['mason', 1], ['ember', 2]].map(async ([k, way]) => {
@@ -86,6 +86,11 @@ async function makers() { // the digging, damming and burning ones, met for the 
 async function learnt() { // the dawn after killing them all one way
   const p = await h.open('breakwater', V), shot = shooter(p); await p.evaluate(() => __bw.gfx.quality(0.12)); await found(p); await p.click('#go'); await ready(p); await p.evaluate(() => { const b = __bw; b.S.dead = { drown: 7, fall: 1 }; b.R.last = 'tide'; b.morning() }); await p.waitForTimeout(200); await shot('learnt'); check(await p.locator('text=saw them drown').count() > 0, 'the dawn says what the sea learnt')
 }
-const all = { makers, learnt, ways, old, fingers, lesson, day, run, seas }, one = all[process.argv[2]]
+async function pieces() { // every gesture there is, cast by finger in the toy box
+  const p = await h.open('breakwater', V), shot = shooter(p); await p.waitForTimeout(300); await p.evaluate(() => __bw.gfx.quality(0.12)); await p.click('#toy'); await ready(p); const ids = await p.evaluate(() => __bw.S.hand.map((c) => c.id)); let n = 0, bad = []
+  for (const [i, id] of ids.entries()) { await p.evaluate((i) => __bw.select(i), i); await drag(p, [150, 290], [215, 320]); await p.waitForTimeout(60); await ready(p); const k = await p.evaluate(() => __bw.plays.map((q) => q.id)); if (k.length === 1 && k[0] === id) n++; else bad.push(id + ':' + k); if (id === 'flare') { await p.evaluate(() => { __bw.gfx.quality(1); __bw.view = 17 }); await p.waitForTimeout(500); await shot('piece-flare'); await p.evaluate(() => __bw.gfx.quality(0.12)) } while (await p.evaluate(() => __bw.plays.length)) { await p.click('#undo'); await ready(p) } }
+  check(!bad.length, `all ${n} gestures work by finger ${bad.join(' ')}`)
+}
+const all = { pieces, makers, learnt, ways, old, fingers, lesson, day, run, seas }, one = all[process.argv[2]]
 const broken = async () => { for (const c of h.browser.contexts()) for (const p of c.pages()) { const t = await p.evaluate(() => document.body.innerText.match(/Something broke.*/)?.[0]).catch(() => null); if (t) check(false, t) } }
 await Promise.all(one ? [one()] : Object.values(all).map((f) => f())); await broken(); await h.done(fails)

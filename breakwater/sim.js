@@ -137,12 +137,13 @@ export function simulate(S0, plays, { frames = true, relics = S0.relics || [] } 
     let best = null; for (const b of stand()) disc(b.x, b.y, 15, (i, q, x, y) => { if (v[i] < 0.6 || f[i] || w[i] > 0.05 || (x + y) % 2) return; const e = v[i] + (v[i - 1] + v[i + 1] + v[i - N] + v[i + N]) * 0.5 - Math.hypot(x - S.peak.x, y - S.peak.y) * 0.03; if (!best || e > best.e) best = { e, x, y, k: 'fire' } }); return best
   }
   function flow(kind) {
-    const F = FOES[kind], D = new Float32Array(M).fill(1e9), done = new Uint8Array(M); let n = 0
+    // Nobody needs the way from tiles further off than the furthest walker, so stop there.
+    const F = FOES[kind], D = new Float32Array(M).fill(1e9), done = new Uint8Array(M), want = new Set(); let n = 0, far = 1e9; for (const t of live()) if (t.k === kind) want.add(ix(t.x, t.y))
     const push = (i, d) => { if (n >= heapN.length) return; let q = n++; while (q) { const p = (q - 1) >> 1; if (heapC[p] <= d) break; heapN[q] = heapN[p]; heapC[q] = heapC[p]; q = p } heapN[q] = i; heapC[q] = d }
     const A = aim[kind] = F.maker ? goal(kind) : null; if (A) { const i = ix(A.x, A.y); D[i] = 0; push(i, 0) } else for (const b of stand()) { const i = ix(b.x, b.y); D[i] = b.k === 'light' ? 3 : 0; push(i, D[i]) }
     while (n) {
       const i = heapN[0], d = heapC[0]; n--; if (n) { const li = heapN[n], lc = heapC[n]; let q = 0; for (;;) { let m = q * 2 + 1; if (m >= n) break; if (m + 1 < n && heapC[m + 1] < heapC[m]) m++; if (heapC[m] >= lc) break; heapN[q] = heapN[m]; heapC[q] = heapC[m]; q = m } heapN[q] = li; heapC[q] = lc }
-      if (done[i]) continue; done[i] = 1; const x = i % N, y = (i / N) | 0
+      if (done[i]) continue; done[i] = 1; if (d > far) break; if (want.size && want.delete(i) && !want.size) far = d + 14; const x = i % N, y = (i / N) | 0
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue; const X = x + dx, Y = y + dy; if (X < 1 || Y < 1 || X >= N - 1 || Y >= N - 1) continue
         const j = Y * N + X, s = (g[i] + c[i] - g[j] - c[j]) / (dx && dy ? 1.41 : 1); let q = dx && dy ? 1.41 : 1 // walking j → i, so s is the climb

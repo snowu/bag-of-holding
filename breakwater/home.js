@@ -1,7 +1,7 @@
 // The game itself: one island, nine nights. The ground keeps everything you do to it,
 // the sea stands a little higher every dawn, and you decide what to build where.
 import { N, M, SEA, blank, rng, clamp, ground, settle, FOES } from './sim.js'
-import { CARDS, RELICS } from './cards.js'
+import { CARDS, NOW, RELICS } from './cards.js'
 import { WAYS, VOWS, COMMON } from './ways.js'
 import { noise, SHAPES } from './isle.js'
 export const NIGHTS = 9, RISE = 0.28, MOON = 0.5, NEED = 40
@@ -156,8 +156,12 @@ export const relics = (R, n = 2, s = 5) => { const r = salt(R, s); return RELICS
 export const keepsake = (id) => RELICS.find((r) => r.id === id) || VOWS[id]
 export const swear = (R, S, id) => { R.relics.push(id); if (id === 'stonework') for (const b of S.builds) if (b.k === 'house' && b.hp > 0) { b.hp++; b.max++ } }
 const rocks = (S) => { let n = 0; for (let i = 0; i < M; i++) if (S.r[i] > 0.5 && S.g[i] > S.sea) n++; return n }
-// A run begun before there were three hands goes on as the Tidehand.
-export function adopt(R, S) { if (R.way) return; R.way = S.way = 'tide'; S.vents ||= []; R.deck = R.deck.filter((c) => CARDS[c.id]); if (S.hand) S.hand = S.hand.filter((c) => CARDS[c.id]).map((c) => ({ ...c, used: false })); R.plays = []; R.pile = []; R.stock = null; if (R.pend?.cards) R.pend.cards = R.pend.cards.filter((c) => CARDS[c.id]) }
+// Runs saved by older versions: no hands yet, or gestures that have since been cut.
+export function adopt(R, S) {
+  if (!R.way) { R.way = S.way = 'tide'; S.vents ||= [] } const cut = (c) => (NOW[c.id] ? { ...c, id: NOW[c.id], up: c.id === 'bulwark' || c.up, used: false } : c)
+  if (![...R.deck, ...(S.hand || [])].some((c) => NOW[c.id])) { if (R.stock?.cards?.some((c) => NOW[c.id])) R.stock = null; if (R.pend?.cards) R.pend.cards = R.pend.cards.map(cut); return }
+  R.deck = R.deck.map(cut); if (S.hand) S.hand = S.hand.map((c) => ({ ...cut(c), used: false })); R.plays = []; R.pile = []; R.stock = null; if (R.pend?.cards) R.pend.cards = R.pend.cards.map(cut)
+}
 const heal = (R, n) => { R.light = Math.min(R.max, R.light + n) }, wound = (R, n) => { R.light = Math.max(1, R.light - n) }, plain = (R) => R.deck.findIndex((c) => !c.up)
 export const STORIES = [
   { id: 'raft', title: 'A raft with a door for a sail', text: 'Six people and a goat. They ask if the light is real. One of them has to hold a hand up to it to be sure.', opts: [
@@ -182,4 +186,5 @@ export const ENDINGS = {
   dark: { name: 'The quiet', opt: 'Put it out', text: 'You close your hand. She looks for a while longer, and then she cannot find it, and goes. The water stops where it is. You have an island, and it is enough. Nobody asks what happened to the light. You wish somebody would.' },
   share: { name: 'The harbour', opt: 'Share it out', text: 'You light one candle from it, then another. Everyone who came here holds one. From up there it must look as though the whole dark coast is made of her. She does not take it back. She backs away a little, so as not to blow them out, and the tide goes with her. By spring there are streets.' },
 }
-export { FOES, WAYS, VOWS }
+export const COMMON_ALL = COMMON
+export { CARDS, FOES, WAYS, VOWS }
