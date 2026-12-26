@@ -21,7 +21,7 @@ export const BUILDS = {
   well: { name: 'Well', icon: '💧', cost: 4, work: true, shape: 'spot', r: 2.4, color: '#6fd0ff', text: 'Opens a spring that never stops. Five at most.' },
   levee: { name: 'Levee', icon: '🪨', cost: 2, work: true, shape: 'spot', r: 4, color: '#c9b0a0', text: 'A mound of rock. Lava goes round it, and nothing on it burns.' },
   plant: { name: 'Plant', icon: '🌳', cost: 2, work: true, shape: 'spot', r: 6, color: '#8fe07a', text: 'A thick young grove, anywhere dry.' },
-  mend: { name: 'Mend', icon: '🔨', cost: 3, shape: 'spot', r: 5, color: '#8ff0c0', text: 'Repairs the nearest building, or the light, by 1.' },
+  mend: { name: 'Mend', icon: '🔨', cost: 3, shape: 'spot', r: 5, color: '#8ff0c0', text: 'Repairs the nearest building, or the light, by 1. Each time you mend the light, it costs 1 more.' },
 }
 export const KINDS = { // each asks something different of the ground, and pays differently
   tide: { name: 'High tide', icon: '👣', color: '#7fd6c2', prize: 'a gesture and a charm', text: 'They walk out of the sea in crests, with a hush between.' },
@@ -71,7 +71,7 @@ export function newHome(seed, late = 0, way = 'tide') {
 }
 
 // ---------- building ----------
-export const costOf = (R, id) => (R.free[id] ? 0 : BUILDS[id].cost)
+export const costOf = (R, id) => (R.free[id] ? 0 : BUILDS[id].cost + (id === 'mend' ? Math.min(6, R.mends || 0) : 0)) // every mend uses up the good glass
 const hurtOne = (S, x, y) => S.builds.filter((b) => b.hp > 0 && b.hp < b.max && Math.hypot(b.x - x, b.y - y) < 7).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
 export function cannot(R, S, id, x, y) { // why not here, in words, or null
   if (costOf(R, id) > R.oil) return `That takes ${costOf(R, id)} oil. You have ${R.oil}.`
@@ -86,7 +86,7 @@ export function cannot(R, S, id, x, y) { // why not here, in words, or null
 }
 export function build(R, S, id, x, y) {
   if (cannot(R, S, id, x, y)) return false; R.oil -= costOf(R, id); if (R.free[id]) R.free[id]--
-  if (id === 'mend') { const b = hurtOne(S, x, y); b.hp++; if (b.k === 'light') R.light = b.hp; return true }
+  if (id === 'mend') { const b = hurtOne(S, x, y); b.hp++; if (b.k === 'light') { R.light = b.hp; R.mends = (R.mends || 0) + 1 } return true }
   if (BUILDS[id].work) {
     const each = (r, f) => { for (let Y = Math.max(1, Math.ceil(y - r)); Y <= Math.min(N - 2, y + r); Y++) for (let X = Math.max(1, Math.ceil(x - r)); X <= Math.min(N - 2, x + r); X++) { const d = Math.hypot(X - x, Y - y) / r; if (d <= 1) f(Y * N + X, d) } }
     if (id === 'well') { S.springs.push({ x, y, p: 0.065 }); if (S.springs.length > 5) S.springs.shift() } if (id === 'levee') each(4, (i, d) => { S.g[i] += 3.2 * (1 - d * d); S.r[i] = 1; S.v[i] = 0 }); if (id === 'plant') each(6, (i) => { if (S.w[i] < 0.2) S.v[i] = 1 }); settle(S); return true
