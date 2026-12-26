@@ -2,7 +2,7 @@
 // this says it, and compares two futures to find what your last gesture changed.
 import { FOES } from './sim.js'
 import { BUILDS, DRIFT } from './home.js'
-export const WHY = { drown: ['🌊', 'drowned'], flood: ['🌊', 'flooded'], riptide: ['🌀', 'torn by the current'], dry: ['☀️', 'stranded'], quench: ['💧', 'put out'], fall: ['⬇️', 'dropped'], slam: ['🧱', 'slammed'], fire: ['🔥', 'burned'], lava: ['🌋', 'in lava'], steam: ['♨️', 'scalded'], green: ['🌿', 'strangled'], lightning: ['⚡', 'struck'], shatter: ['🧊', 'shattered'], quake: ['💥', 'shaken'], slide: ['🏔️', 'buried'], star: ['🌠', 'under the star'], rout: ['👑', 'lost their leader'], spent: ['🔥', 'burned itself out'], roof: ['🏚️', 'a roof fell'] }
+export const WHY = { drown: ['🌊', 'drowned'], flood: ['🌊', 'flooded'], riptide: ['🌀', 'torn by the current'], dry: ['☀️', 'stranded'], quench: ['💧', 'put out'], fall: ['⬇️', 'dropped'], slam: ['🧱', 'slammed'], fire: ['🔥', 'burned'], lava: ['🌋', 'in lava'], steam: ['♨️', 'scalded'], green: ['🌿', 'strangled'], lightning: ['⚡', 'struck'], shatter: ['🧊', 'shattered'], quake: ['💥', 'shaken'], slide: ['🏔️', 'buried'], rout: ['👑', 'lost their leader'], spent: ['🔥', 'burned itself out'], roof: ['🏚️', 'a roof fell'] }
 export const icon = (w) => WHY[w]?.[0] || (FOES[w] ? '👊' : '💥')
 const by = (w) => WHY[w]?.[1] || (FOES[w] ? `hit by ${/^[aeiou]/i.test(FOES[w].name) ? 'an' : 'a'} ${FOES[w].name}` : 'hit')
 // What becomes of everything: id → { k, n: damage, dies, why, x, y, t }, plus what floats.
