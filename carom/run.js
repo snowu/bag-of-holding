@@ -16,11 +16,11 @@ export function newRun(seed, hero, late = 0) { const h = HEROES.find((q) => q.id
 function map(R) { return makeMap(() => roll(R), 7, (l, n) => (l === n - 1 ? 'boss' : l === 0 ? 'fight' : l === n - 2 ? (roll(R) < 0.65 ? 'bar' : 'shop') : l === 2 ? pick(R, ['story', 'trick', 'shop', 'elite']) : l === 3 ? pick(R, ['fight', 'elite', 'story']) : pick(R, ['fight', 'fight', 'fight', 'trick', 'elite']))) }
 export const open = (R) => R.map[R.at.layer + 1].map((_, i) => [R.at.layer + 1, i]).filter(([l, i]) => l === 0 || R.map[R.at.layer][R.at.i].next.includes(i))
 export function enter(R, l, i) { R.at = { layer: l, i }; R.path[l] = i; R.floor++; R.trick = 0; return R.map[l][i].type }
-export function won(R, B) { R.hp = Math.max(1, B.hp); R.chalk += B.pay + (B.kind === 'trick' ? (B.over === 'won' ? 20 + B.tries * 12 : 4) : 6 + B.kills); R.stats.shots += B.shots; R.stats.best = Math.max(R.stats.best, B.best); R.stats.pots += B.pots; if (B.kind !== 'boss') return null; if (R.act === 2) return 'end'; R.act++; R.at = { layer: -1, i: 0 }; R.path = []; R.map = map(R); R.hp = Math.min(R.maxHp, R.hp + 6); return 'act' }
+export function won(R, B) { if (B.saved) { R.freed++; B.saved = 0; R.sent = true } else R.sent = false; R.hp = Math.max(1, B.hp); R.chalk += B.pay + (B.kind === 'trick' ? (B.over === 'won' ? 20 + B.tries * 12 : 4) : 6 + B.kills); R.stats.shots += B.shots; R.stats.best = Math.max(R.stats.best, B.best); R.stats.pots += B.pots; if (B.kind !== 'boss') return null; if (R.act === 2) return 'end'; R.act++; R.at = { layer: -1, i: 0 }; R.path = []; R.map = map(R); R.hp = Math.min(R.maxHp, R.hp + 6); return 'act' }
 const charm = (c) => ({ icon: c.i, name: c.name, text: c.text, get: (R) => { if (!R.charms.includes(c.id)) R.charms.push(c.id) } })
 const partner = (id) => ({ icon: MATES[id].icon, name: MATES[id].name, text: MATES[id].text, tag: 'partner ball', c: MATES[id].c, get: (R) => { if (R.mates.length >= 3) R.mates.shift(); R.mates.push(id) } })
 const some = (R, a, n) => { a = [...a]; const o = []; while (o.length < n && a.length) o.push(a.splice((roll(R) * a.length) | 0, 1)[0]); return o }
-const charmsLeft = (R) => CHARMS.filter((c) => !R.charms.includes(c.id)), matesLeft = (R) => Object.keys(MATES).filter((m) => !R.mates.includes(m))
+const charmsLeft = (R) => CHARMS.filter((c) => !c.gone && !R.charms.includes(c.id)), matesLeft = (R) => Object.keys(MATES).filter((m) => !R.mates.includes(m))
 export function prizes(R, kind) {
   if (kind === 'trick' && !R.trickWon) return []; const n = kind === 'boss' ? 4 : 3, m = R.floor === 1 ? 3 : kind === 'elite' || kind === 'boss' ? 1 : roll(R) < 0.45 ? 1 : 0
   return [...some(R, matesLeft(R), m).map(partner), ...some(R, charmsLeft(R), n - m).map(charm)]
@@ -48,7 +48,7 @@ export const STORIES = [
     { name: 'Take one with you', note: 'Gain a partner ball', do: (R) => one(R, matesLeft(R)) }] },
 ]
 export function story(R) { const left = STORIES.filter((s) => !R.met.includes(s.id)), s = pick(R, left.length ? left : STORIES); R.met.push(s.id); return s }
-export const NEED = 3
+export const NEED = 4
 export const FINALE = { title: 'The House stops rolling', text: 'It sits in the middle of its own table, dented, very small under the lamp. “Best of three?” it says. Then, when you do not answer: “What do you want?”' }
 export const ENDINGS = {
   out: { name: 'Walk out', title: 'Two feet', text: 'You go down the stairs one at a time, because you have not had stairs in years. It is morning. Behind you, through the window, someone is racking up.' },

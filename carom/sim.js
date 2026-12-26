@@ -58,7 +58,15 @@ export const CHARMS = [
   ['deep', '🕳️', 'Deep Pockets', 'Potting a monster hurts every other for 1.'], ['whip', '🎠', 'Carnival', 'Two more bumpers on every table, and they add heat.'],
   ['mates', '🤝', 'Good Company', 'Partners hit for 1 more.'], ['bridge', '🎻', 'Mechanical Bridge', 'You shoot 20% harder.'],
   ['encore', '🎩', 'Encore', 'A shot with 6 hits or more mends 2.'], ['glass', '🥃', 'Glass Ball', 'You deal 1 more. Falling costs 2 more.'],
-].map(([id, i, name, text]) => ({ id, i, name, text }))
+  // these change the shot itself
+  ['crack', '🥚', 'Cracked Ivory', 'Your first cushion each shot chips off a second you, on another line.'], ['slip', '👻', 'Slipstream', 'You go straight through the first monster you hit, and knock it on.'],
+  ['nose', '🧲', 'Good Nose', 'After a cushion, you bend toward the nearest monster.'], ['wake', '🌋', 'Burning Cloth', 'While you burn, you leave fire where you roll. It lasts a turn.'],
+  ['maw', '🌀', 'Hungry Holes', 'Holes drag in monsters that roll close by.'], ['hand', '🃏', 'Hot Hand', 'You can go again twice a turn, not once.'],
+].map(([id, i, name, text]) => ({ id, i, name, text, gone: ['bridge', 'glass', 'core', 'mates', 'change', 'comet', 'steam'].includes(id) })) // gone: only in old saves
+// Two different ones in a single shot, and you go again before they move.
+export const TRICKS = { bank: ['Bank', 'Off a cushion first'], carom: ['Carom', 'You touch two monsters'], chain: ['Chain', 'Knock one into another'], pot: ['Pot', 'Somebody down a hole'], jump: ['Jump', 'Hit one from the air'] }
+export const tricks = (B) => Object.keys(B.tr || {})
+function trick(B, k, o) { if (B.phase !== 'roll' || B.kind === 'trick' || B.tr?.[k]) return; B.tr = { ...B.tr, [k]: 1 }; B.pay++; say(B, 'trick', o, { t: k, n: tricks(B).length }) }
 const has = (B, id) => B.ch.includes(id)
 
 export function rng(B) { let t = (B.rs = (B.rs + 0x6d2b79f5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -107,15 +115,20 @@ export function step(B) {
     if (!b.vx && !b.vy && !b.vz && !b.air) { if (hyp(gx + B.tilt[0], gy + B.tilt[1]) < 0.17) continue }
     if (b.me || b.ghost) {
       const v = hyp(b.vx, b.vy); if (v > 8 && B.phase === 'roll') { b.far = (b.far || 0) + v * DT; if (b.me && b.far > 200 && !b.wooled && has(B, 'wool')) { b.wooled = true; give(B, b, 'volt') } }
+      if (b.me && v > 30 && B.phase === 'roll') {
+        if (B.rails && has(B, 'nose')) { let o = null, od = 60; for (const q of B.balls) if (q.foe && q.solid && !q.drop) { const d = dist(q, b); if (d < od) { od = d; o = q } } if (o) { let w = Math.atan2(o.y - b.y, o.x - b.x) - Math.atan2(b.vy, b.vx); while (w > Math.PI) w -= TAU; while (w < -Math.PI) w += TAU; if (Math.abs(w) < 1.4) { const t = clamp(w, -1.9 * DT, 1.9 * DT), c = Math.cos(t), s = Math.sin(t); [b.vx, b.vy] = [b.vx * c - b.vy * s, b.vx * s + b.vy * c]; [b.sx, b.sy] = [b.sx * c - b.sy * s, b.sx * s + b.sy * c] } } }
+        if (b.fire && !b.air && has(B, 'wake') && !B.pads.some((p) => p.k === 'burn' && p.turn === B.turn && hyp(p.x - b.x, p.y - b.y) < 6)) B.pads = [...B.pads, { k: 'burn', x: b.x, y: b.y, r: 5, turn: B.turn }]
+      }
       if (v > 8) for (const o of B.balls) if (o.foe && FOES[o.foe].pull && o.solid) { const dx = o.x - b.x, dy = o.y - b.y, d = Math.max(9, hyp(dx, dy)); if (d < 60) { const f = 26000 / (d * d) * DT; b.vx += dx / d * f; b.vy += dy / d * f } }
     }
+    if (b.foe && !b.air && has(B, 'maw')) for (const p of B.pockets) { const dx = p.x - b.x, dy = p.y - b.y, d = hyp(dx, dy); if (d < p.r + 13) { b.vx += dx / d * 230 * DT; b.vy += dy / d * 230 * DT } }
     if (b.air) { b.vz -= G * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT; b.fly = (b.fly || 0) + DT
       const g = at(T.h, b.x, b.y) + b.r
       if (b.z < g && !hole(B, b)) { const vg = b.vx * at(T.gx, b.x, b.y) + b.vy * at(T.gy, b.x, b.y), hit = vg - b.vz; b.z = g; if (hit > 45) { say(B, 'thump', b, { v: hit }); land(B, b, hit); b.vz = vg + hit * 0.3; b.vx *= 0.9; b.vy *= 0.9 } else { b.vz = vg; b.air = false; b.fly = 0; if (b.slam) land(B, b, 99) } } }
     else {
       let rr = RR + late, mu = MU
       for (const p of B.pads) if (hyp(p.x - b.x, p.y - b.y) < p.r) {
-        if (p.k === 'ice') { rr = 2 + late; mu = 0.03 } else if (p.k === 'sand') { rr = 130; mu = 0.9 } else if (p.k === 'spring') { if (hyp(b.vx, b.vy) > 12) { b.vz = 105; b.air = true; b.z += 0.3; p.t = B.clock; say(B, 'spring', b) } }
+        if (p.k === 'burn') { if (b.foe || b.mate) give(B, b, 'fire') } else if (p.k === 'ice') { rr = 2 + late; mu = 0.03 } else if (p.k === 'sand') { rr = 130; mu = 0.9 } else if (p.k === 'spring') { if (hyp(b.vx, b.vy) > 12) { b.vz = 105; b.air = true; b.z += 0.3; p.t = B.clock; say(B, 'spring', b) } }
         else if (p.k === 'boost') { b.vx += Math.cos(p.a) * 260 * DT; b.vy += Math.sin(p.a) * 260 * DT }
       }
       if (b.frost) { rr = Math.min(rr, 5 + late); mu *= 0.15 }
@@ -148,6 +161,9 @@ export function step(B) {
     if (!a.vx && !a.vy && !a.vz && !b.vx && !b.vy && !b.vz) continue
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, rr = a.r + b.r, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= rr * rr) continue
     const d = Math.sqrt(d2) || 0.01, nx = dx / d, ny = dy / d, nz = dz / d, over = rr - d, tm = a.m + b.m
+    const pv = B.phase === 'roll' && has(B, 'slip') ? (a.me && b.foe ? b : b.me && a.foe ? a : null) : null
+    if (pv && B.thru === pv.id) continue
+    if (pv && B.thru == null) { const n = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (n > 13) { const s = pv === b ? 1 : -1; B.thru = pv.id; pv.vx += nx * n * 0.8 * s / pv.m; pv.vy += ny * n * 0.8 * s / pv.m; touch(B, a, b, n); continue } }
     a.x -= nx * over * b.m / tm; a.y -= ny * over * b.m / tm; b.x += nx * over * a.m / tm; b.y += ny * over * a.m / tm; if (a.air) a.z -= nz * over * 0.5; if (b.air) b.z += nz * over * 0.5
     const vn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny + (a.vz - b.vz) * nz; if (vn <= 0) continue
     const J = 1.95 * vn / (1 / a.m + 1 / b.m); a.vx -= J / a.m * nx; a.vy -= J / a.m * ny; b.vx += J / b.m * nx; b.vy += J / b.m * ny
@@ -170,7 +186,7 @@ function edges(B, b) {
     if (inx) { b.vx *= -k; b.sx *= -0.25; b.vy -= b.e * bx * 28 } if (iny) { b.vy *= -k; b.sy *= -0.25; b.vx += b.e * by * 28 }
     b.e *= 0.5; b.banked = true
     if (sp > 12) { say(B, 'rail', { x: bx > 0 ? 0 : bx < 0 ? W : b.x, y: by > 0 ? 0 : by < 0 ? H : b.y, z: b.z }, { v: sp, me: b.me })
-      if (b.me && B.phase === 'roll') { B.rails++; B.heat = Math.min(cap(B), B.heat + 1); if (B.rails === 2 && has(B, 'match')) give(B, b, 'fire'); if (B.rails === 3 && has(B, 'keg')) blast(B, b.x, b.y, 24, 2, 120, b) } }
+      if (b.me && B.phase === 'roll') { B.rails++; if (B.rails === 1 && has(B, 'crack')) { const a = Math.atan2(b.vy, b.vx), n = Math.max(80, hyp(b.vx, b.vy)), c = [0.55, -0.55].map((s) => a + s).find((q) => (!bx || Math.cos(q) * bx > 0.1) && (!by || Math.sin(q) * by > 0.1)) ?? a; B.balls.push(ball({ ghost: true, r: 4, m: 0.9, x: clamp(b.x, 5, W - 5), y: clamp(b.y, 5, H - 5), z: b.z, vx: Math.cos(c) * n, vy: Math.sin(c) * n, sx: Math.cos(c) * n, sy: Math.sin(c) * n, fire: b.fire, frost: b.frost, volt: b.volt })); say(B, 'skill', b) } B.heat = Math.min(cap(B), B.heat + 1); if (B.rails === 2 && has(B, 'match')) give(B, b, 'fire'); if (B.rails === 3 && has(B, 'keg')) blast(B, b.x, b.y, 24, 2, 120, b) } }
   }
   b.x = clamp(b.x, b.r, W - b.r); b.y = clamp(b.y, b.r, H - b.r)
 }
@@ -185,7 +201,7 @@ const shove = (o, b, p) => { const dx = o.x - b.x, dy = o.y - b.y, d = hyp(dx, d
 export const tier = (v) => (v > 135 ? 3 : v > 66 ? 2 : v > 13 ? 1 : 0)
 function touch(B, a, b, v) {
   if (v > 5) say(B, 'clack', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, { v })
-  if (a.star || b.star) return
+  if (a.star || b.star || a.soul || b.soul) return
   if (v > 9) { pass(B, a, b); pass(B, b, a) }
   const roll = B.phase === 'roll'
   if (mine(b) || (b.mate && !mine(a))) { const t = a; a = b; b = t } // a is the more mine of the two
@@ -194,9 +210,10 @@ function touch(B, a, b, v) {
     else if ((mine(a) || a.mate) && b.foe) { let d = tier(v); if (!d) return
       d += mine(a) ? B.heat : a.heat || 0
       if (mine(a)) { if (has(B, 'glass')) d++; if (!B.hits && has(B, 'chalk')) d++; if (has(B, 'draw') && B.draw) d++ } else { if (has(B, 'mates')) d++; if (a.mate === 'lead') d += 2; if (a.mate === 'coin') { B.pay += 2; say(B, 'pay', a, { n: 2 }) } }
+      if (mine(a)) { if (B.rails) trick(B, 'bank', b); if (a.air && a.fly > 0.06) trick(B, 'jump', b); if (!B.met?.includes(b.id)) { B.met = [...(B.met || []), b.id]; if (B.met.length === 2) trick(B, 'carom', b) } }
       B.hits++; if (a.live) { a.live = false; blast(B, a.x, a.y, 22, 3, 130, a) }
       hurt(B, b, d, { from: a, me: true, bank: mine(a) ? B.rails > 0 : a.banked }) }
-    else if (a.foe && b.foe && v > 18) { const d = 1 + (has(B, 'comet') ? 1 : 0); hurt(B, a, d, { bank: b.banked }); hurt(B, b, d, { bank: a.banked }) }
+    else if (a.foe && b.foe && v > 18) { const d = 1 + (has(B, 'comet') ? 1 : 0); trick(B, 'chain', b); hurt(B, a, d, { bank: b.banked }); hurt(B, b, d, { bank: a.banked }) }
   } else if (B.phase === 'foes') {
     if (a.me && (b.go || b.shot) && v > 15) { b.go = false; b.struck = true; hurtMe(B, b.shot ? b.dmg : FOES[b.foe].dmg, b); if (b.shot) b.gone = true; else if (has(B, 'spike')) hurt(B, b, 2) }
     else if (b.shot || a.shot) { const s = a.shot ? a : b, o = s === a ? b : a; s.gone = true; say(B, 'spark', s); if (o.foe && o.id !== s.by) hurt(B, o, 1) }
@@ -246,8 +263,9 @@ export function hurtMe(B, n, by, fall) {
 function sunk(B, b) {
   const p = b.drop
   if (b.me) { b.drop = null; b.over = false; b.vx = b.vy = b.vz = b.sx = b.sy = b.e = 0; b.air = false; const s = free(B, 5, 108, 138); b.x = s[0]; b.y = s[1]; b.z = heightAt(B, b.x, b.y) + b.r; B.fell++; b.fire = b.frost = b.volt = 0; if (has(B, 'ring') && B.fell === 1) say(B, 'deny', b, { s: 'life ring' }); else hurtMe(B, 2 + (has(B, 'glass') ? 2 : 0), null, true); if (B.phase === 'roll') b.spent = true; return }
-  b.gone = true; if (b.star) { B.stars--; B.combo++; return } if (!b.foe) { if (b.mate) B.out.push(b.mate); return }
-  B.combo++; B.pots++; B.pay += 3 + (has(B, 'change') ? 5 : 0); die(B, b, true); if (has(B, 'felt')) mend(B, 1); if (has(B, 'deep')) for (const o of [...B.balls]) if (o.foe && !o.gone) hurt(B, o, 1)
+  b.gone = true; if (b.star) { B.stars--; B.combo++; return }
+  if (b.soul) { if (B.phase === 'roll') { B.saved = 1; trick(B, 'pot', p); mend(B, 2); say(B, 'saved', p) } else say(B, 'taken', p); return } if (!b.foe) { if (b.mate) B.out.push(b.mate); return }
+  trick(B, 'pot', p); B.combo++; B.pots++; B.pay += 3 + (has(B, 'change') ? 5 : 0); die(B, b, true); if (has(B, 'felt')) mend(B, 1); if (has(B, 'deep')) for (const o of [...B.balls]) if (o.foe && !o.gone) hurt(B, o, 1)
 }
 // A clear, level spot. The scan uses the table's own dice so replays agree.
 export function free(B, r, y0, y1, flat = 0.16) {
@@ -259,7 +277,7 @@ export function free(B, r, y0, y1, flat = 0.16) {
 
 // ---------- a turn ----------
 export function startTurn(B) {
-  B.turn++; B.phase = 'aim'; B.combo = B.heat = B.rails = B.hits = 0; B.skill = has(B, 'twice') ? 2 : 1; B.t = 0; const me = B.me; me.spent = false; me.fire = me.frost = me.volt = 0; me.wooled = false; me.far = 0
+  B.turn++; B.extra = 0; B.tr = {}; B.met = []; B.thru = null; if (B.pads.some((p) => p.k === 'burn')) B.pads = B.pads.filter((p) => p.k !== 'burn' || p.turn >= B.turn - 1); B.phase = 'aim'; B.combo = B.heat = B.rails = B.hits = 0; B.skill = has(B, 'twice') ? 2 : 1; B.t = 0; const me = B.me; me.spent = false; me.fire = me.frost = me.volt = 0; me.wooled = false; me.far = 0
   for (const b of B.balls) { b.vx = b.vy = b.vz = b.sx = b.sy = b.e = 0; b.air = b.go = b.over = false; b.banked = false; b.heat = 0; b.live = false; b.used = 0 }
   B.balls = B.balls.filter((b) => !b.shot && !b.ghost)
   for (const e of foes(B)) { // fire first, then plans
@@ -270,6 +288,12 @@ export function startTurn(B) {
   B.line = []; for (const e of foes(B)) { if (FOES[e.foe].boss) { const w = e.gone2 && !e.struck; if (w) say(B, 'winded', e); e.winded = !!w } e.gone2 = e.struck = false; e.fresh = false; const F = FOES[e.foe]; if (F.phase) e.solid = B.turn % 2 === 1; e.a = Math.atan2(me.y - e.y, me.x - e.x); e.at = [me.x, me.y] }
   if (B.kind !== 'trick' && !foes(B).length && !B.over) B.over = 'won'
   const h = foes(B).find((e) => e.foe === 'house'); if (h) { h.mode = B.turn % 3; if (h.mode === 1) { const a = rng(B) * TAU; B.tilt = [Math.cos(a) * 0.1, Math.sin(a) * 0.1]; say(B, 'tilt', h) } }
+}
+// The table is still yours: aim again from where you lie. Nothing else moves on.
+function again(B) {
+  B.extra++; B.tr = {}; B.met = []; B.thru = null; B.phase = 'aim'; B.combo = B.heat = B.rails = B.hits = 0; B.skill = has(B, 'twice') ? 2 : 1; B.t = 0; const me = B.me; me.spent = me.wooled = false; me.far = 0; me.fire = me.frost = me.volt = 0
+  B.balls = B.balls.filter((b) => !b.shot && !b.ghost && !b.gone); for (const b of B.balls) { b.vx = b.vy = b.vz = b.sx = b.sy = b.e = 0; b.air = b.over = b.banked = b.live = false; b.heat = b.used = 0; const el = b.mate && MATES[b.mate].el; if (el) b[el] = 9 }
+  say(B, 'again', me)
 }
 // pow 0..1, sx side spin -1..1, sy follow(+)/draw(-)
 export function shoot(B, ang, pow, sx = 0, sy = 0) {
@@ -341,6 +365,7 @@ export function advance(B) {
     if (B.combo >= 6 && has(B, 'encore')) mend(B, 2); B.shots++; B.best = Math.max(B.best, B.combo)
     if (B.kind === 'trick') { B.tries--; if (B.over) return true; if (B.stars <= 0) B.over = 'won'; else if (B.tries <= 0) B.over = 'dud'; else startTurn(B); return true }
     if (!foes(B).length) { B.over = B.over || 'won'; return true } if (B.over) return true
+    if (tricks(B).length >= 2 && B.extra < (has(B, 'hand') ? 2 : 1) && !B.me.spent) { again(B); return true }
     foesGo(B); return false
   }
   if (!B.over) startTurn(B); return true

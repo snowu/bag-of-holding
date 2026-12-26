@@ -40,8 +40,10 @@ export function makeTable(R, kind) {
   if (boss) { B.balls.push(foe(B, boss, 50, 44, (R.late >= 3 ? 4 : 0))); for (const t of [['imp', 'imp'], ['bully', 'spit'], ['coil', 'ember']][act]) B.balls.push(foe(B, t, ...free(B, 6, 14, 80), act)) }
   else if (kind === 'trick') { B.tries = 3; B.stars = 3; for (let i = 0; i < 3; i++) { // each star waits within reach of a hole of its own
     let x, y, n = 0; const p = B.pockets[(i * 2 + (R.floor % 2)) % B.pockets.length]; do [x, y] = free(B, 4.6, 20, 100); while (n++ < 40 && (Math.hypot(x - p.x, y - p.y) > 34 || Math.hypot(x - p.x, y - p.y) < 15)); const b = ball({ star: true, x, y, r: 4.6 }); b.z = heightAt(B, x, y) + b.r; B.balls.push(b) } }
-  else if (kind !== 'toy') { let left = 5.6 + act * 2.6 + Math.max(0, R.at.layer) * 0.95 + (kind === 'elite' ? 3 : 0) + (R.late >= 2 ? 2 : 0), n = 0; const used = {}, pool = POOL[act].concat('imp')
+  else if (kind !== 'toy') { let left = (R.floor === 1 ? 3.4 : 5.6) + act * 2.6 + Math.max(0, R.at.layer) * 0.95 + (kind === 'elite' ? 3 : 0) + (R.late >= 2 ? 2 : 0), n = 0; const used = {}, pool = POOL[act].concat('imp')
     while (left > 1.3 && n < 8) { const o = pool.filter((t) => FOES[t].cost <= left + 0.4 && (used[t] || 0) < (t === 'nurse' ? 1 : t === 'imp' ? 3 : 2)); if (!o.length) break; const t = pick(o); used[t] = (used[t] || 0) + 1; left -= FOES[t].cost; n++; B.balls.push(foe(B, t, ...free(B, FOES[t].r, 13, 92), lvl)) } }
+  // somebody who lost here, waiting near a hole. Pot them before the last monster falls.
+  if ((kind === 'fight' || kind === 'elite') && R.floor > 1 && r() < 0.6) { let x, y, n = 0; const p = pick(B.pockets); do [x, y] = free(B, 4.4, 18, 118); while (n++ < 40 && (Math.hypot(x - p.x, y - p.y) > 36 || Math.hypot(x - p.x, y - p.y) < 16)); const b = ball({ soul: true, x, y, r: 4.4, no: 1 + ((r() * 15) | 0) }); b.z = heightAt(B, x, y) + b.r; B.balls.push(b) }
   for (const t of kind === 'trick' ? [] : R.mates) B.balls.push(mate(B, t, ...free(B, 5, 62, 112)))
   // let everything settle, so nobody starts on a slope it would roll off
   B.quiet = true; for (let i = 0; i < 700 && (i < 30 || awake(B)); i++) step(B); B.quiet = false; B.ev = []; B.out = []; B.clock = 0; B.me = B.balls.find((b) => b.me)
