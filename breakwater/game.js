@@ -126,7 +126,7 @@ $('#mute').onclick = (e) => { e.currentTarget.innerHTML = sign(sfx.toggle() ? 'q
 document.addEventListener('visibilitychange', () => A.hush(document.hidden))
 
 // ---------- the hand, the bar, the numbers ----------
-const HITS = { ridge: 1, trench: 1, spark: 3, quake: 2, wake: 3 }
+const HITS = { ridge: 1, trench: 1, spark: 2, quake: 2, wake: 3 }
 const HOURS = { blow: { icon: '💨', name: 'hard wind', text: 'A hard wind blows all turn, and carries fire.' }, ebb: { icon: '🏖️', name: 'low tide', text: 'The sea draws back this turn.' }, freeze: { icon: '❄️', name: 'hard frost', text: 'Every shallow freezes over. Knock the ice, and it shatters.' } }
 const COMPASS = ['north', 'east', 'south', 'west']
 // The sea on the tide table: how high it stands, column by column.
