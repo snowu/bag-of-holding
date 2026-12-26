@@ -1,0 +1,29 @@
+// Can every label be read? Crowded nights on a phone and a PC, while planning and while they come:
+// no label on another or on the desk, none that hops about, and no blow to a building left out.
+import { harness } from './harness.mjs'
+import { layout } from '../breakwater/labels.js'
+let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++ }
+{ const L = (key, pri, x, y, ...w) => ({ key, pri, x, y, says: w.map((w) => ({ t: key + w, w, h: 14 })) }), box = { l: 0, r: 300, t: 0, b: 300 }
+  const a = layout([L('far', 5, 150, 150, 80), L('near', 0, 150, 150, 80)], [], box); ok(a[0].l.key === 'near' && a[0].y === 150 && a.length === 2 && a[1].y !== 150, 'the important one keeps its spot, the other steps aside')
+  const last = new Map([['a', 2]]), b = layout([L('a', 0, 150, 150, 80)], [], box, last); ok(b[0].y === 164, 'a label stays on the side it was on')
+  ok(layout([{ ...L('a', 0, 40, 40, 60), must: true }], [{ x: 40, y: 40, w: 300, h: 300 }], box).length === 1, 'a blow to a building is shown whatever is in the way')
+  const c = layout([L('a', 0, 40, 40, 200, 30)], [], { l: 0, r: 80, t: 0, b: 80 }); ok(c[0].w === 30 || c[0].w === 200, 'and has a shorter way to say it') }
+const h = await harness()
+const one = async (tag, vp, o, way, night) => {
+  const q = await h.open('breakwater', vp, o), ready = () => q.waitForFunction(() => __bw.mode === 'plan' && __bw.F && !__bw.busy, null, { timeout: 30000 }); await q.evaluate(() => { __bw.gfx.quality(0.08); __bw.save.set('taught', true) }); await q.click('#play'); await q.locator('#pick-list .choice').nth(way).click(); await q.waitForTimeout(150); await q.click('#pick-list .choice'); await q.waitForFunction(() => __bw.mode === 'dusk')
+  await q.evaluate((n) => { const b = __bw, { R, S, H } = b, put = (id) => { let z = null; for (let x = 16; x < 104; x += 3) for (let y = 16; y < 104; y += 3) if (!H.cannot(R, S, id, x, y)) { const v = Math.hypot(x - 60, y - 60); if (!z || v < z.v) z = { v, x, y } } if (z) H.build(R, S, id, z.x, z.y) }; for (const k of ['light', 'house', 'house', 'house']) put(k); R.night = n; b.dusk() }, night)
+  // every frame, look at what was drawn
+  await q.evaluate(() => { const T = window.__t = { n: 0, over: [], most: 0, left: 0, want: 0, hop: 0, seen: 0 }; let was = new Map(), wasMode = '', wasF = null, wasC = ''; const see = () => { const D = __bw.drawn, bot = document.querySelector('#bot').getBoundingClientRect(); T.n++; T.most = Math.max(T.most, D.length)
+    for (let i = 0; i < D.length; i++) { for (let j = 0; j < i; j++) if (Math.abs(D[i].x - D[j].x) < (D[i].w + D[j].w) / 2 - 3.5 && Math.abs(D[i].y - D[j].y) < (D[i].h + D[j].h) / 2 - 3.5) T.over.push(D[i].t + ' on ' + D[j].t); if (D[i].y + D[i].h / 2 > bot.top + 1 && D[i].x > bot.left && D[i].x < bot.right) T.over.push(D[i].t + ' on the desk') }
+    if (__bw.mode === 'plan' && !__bw.busy && __bw.F?.omen) { const O = __bw.F.omen; for (const b of __bw.S.builds) if (O[b.id] < 0 && wasF === __bw.F && wasMode[0] === 'p') { T.want++; if (!D.some((l) => l.l.key === 'v' + b.id)) T.left++ } }
+    const C = __bw.gfx.cam, at = [C.dist.toFixed(1), C.cy.toFixed(3), C.tx.toFixed(1), C.shake < 0.05].join(), m = new Map(D.map((l) => [l.l.key, l.y - l.l.y])); if (wasMode === __bw.mode + __bw.view && wasF === __bw.F && wasC === at && !__bw.busy) for (const [k, y] of m) if (was.has(k)) { T.seen++; if (k[0] !== 'p' && Math.abs(was.get(k) - y) > 6) { T.hop++; T.who = [...(T.who || []), k + ' ' + (__bw.because ? __bw.because.t.toFixed(1) : '')] } } was = m; wasMode = __bw.mode + __bw.view; wasF = __bw.F; wasC = at; T.raf = requestAnimationFrame(see) }; see() })
+  await q.click('#go'); await ready(); await q.waitForTimeout(1500)
+  for (let turn = 0; turn < 3; turn++) {
+    for (let k = 0; k < 2; k++) { await q.evaluate((k) => { const b = __bw, i = b.S.hand.findIndex((c) => !c.used && !c.touch && !c.great), t = b.S.things[k * 3 % Math.max(1, b.S.things.length)]; if (i < 0 || !t) return; b.S.energy = 9; b.select(i); const d = Math.atan2(t.y - 60, t.x - 60); b.play([[t.x - Math.cos(d) * 6, t.y - Math.sin(d) * 6], [t.x, t.y], [t.x + Math.cos(d) * 5, t.y + Math.sin(d) * 5]]) }, k); await ready(); await q.waitForTimeout(250) }
+    if (turn === 1) { await q.evaluate(() => __bw.gfx.quality(1)); await q.waitForTimeout(900); await q.screenshot({ path: `.shots/lb-${tag}.png` }); await q.evaluate(() => __bw.gfx.quality(0.08)) }
+    await q.evaluate(() => { __bw.speed = 2; __bw.commit() }); await q.waitForFunction(() => __bw.mode !== 'play', null, { timeout: 30000 }); if (await q.evaluate(() => __bw.mode !== 'plan')) break; await ready() }
+  const T = await q.evaluate(() => { cancelAnimationFrame(__t.raf); return __t }); console.log(`     ${tag}: ${T.n} frames, up to ${T.most} labels at once, ${T.want} warnings on buildings`)
+  ok(!T.over.length, `${tag}: no label covers another${T.over.length ? ': ' + [...new Set(T.over)].slice(0, 3).join(' · ') : ''}`); ok(!T.left, `${tag}: every blow to a building is shown (${T.left} left out)`); ok(T.hop < 3, `${tag}: and they hold still (${T.hop} hops in ${T.seen}${T.who ? ': ' + T.who.join(', ') : ''})`); await q.context().close() }
+const roof = async () => { const p = await h.open('breakwater', { width: 360, height: 640 }); await p.evaluate(() => { __bw.gfx.quality(0.08); __bw.school() }); await p.waitForFunction(() => __bw.F && !__bw.busy); await p.waitForTimeout(700); const r = await p.evaluate(() => __bw.S.builds.filter((b) => __bw.F.omen[b.id] < 0).map((b) => __bw.drawn.some((l) => l.l.key === 'v' + b.id))); ok(r.length && r.every(Boolean), `a roof about to be hit says so (${r.length})`); await p.context().close() }
+await Promise.all([roof(), one('phone', { width: 360, height: 640 }, {}, 0, 7), one('pc', { width: 1366, height: 768 }, { hasTouch: false }, 1, 6)])
+await h.done(bad)

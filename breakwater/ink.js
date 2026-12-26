@@ -85,8 +85,10 @@ export function inkPage(root) {
 }
 // The same for the island's canvas: centred at x, y, outlined, z high.
 const cut = new Map(), P2 = {}
+const cuts = (s) => { let l = cut.get(s); if (!l) { if (cut.size > 400) cut.clear(); l = String(s).split(FIND).map((t, i) => (i % 2 ? { k: EMOJI[t] } : { t })).filter((q) => q.k || q.t); cut.set(s, l) } return l }
+export const inkWide = (c, s, z) => cuts(s).reduce((a, q) => a + (q.k ? z * 1.12 : c.measureText(q.t).width), 0)
 export function inkText(c, s, x, y, z) {
-  let l = cut.get(s); if (!l) { if (cut.size > 400) cut.clear(); l = String(s).split(FIND).map((t, i) => (i % 2 ? { k: EMOJI[t] } : { t })).filter((q) => q.k || q.t); cut.set(s, l) }
+  const l = cuts(s)
   if (l.length === 1 && l[0].t) { c.strokeText(s, x, y); c.fillText(s, x, y); return }
   const fill = c.fillStyle, wide = l.map((q) => (q.k ? z * 1.12 : c.measureText(q.t).width)); let a = x - wide.reduce((p, q) => p + q, 0) / 2; c.textAlign = 'left'
   l.forEach((q, i) => { if (q.t) { c.strokeText(q.t, a, y); c.fillStyle = fill; c.fillText(q.t, a, y) } else { const g = P2[q.k] ||= { f: M[q.k].f && new Path2D(M[q.k].f), s: M[q.k].s && new Path2D(M[q.k].s) }, w = c.lineWidth, k = z / 16, col = TINT[q.k] || '#f8edcf'; c.save(); c.translate(a + z * 0.06, y - z / 2 - z * 0.04); c.scale(k, k); c.lineWidth = Math.max(3.4, w / k); if (g.f) c.stroke(g.f); if (g.s) { c.lineWidth = Math.max(5, w / k + 1.8); c.stroke(g.s) } c.fillStyle = c.strokeStyle = col; if (g.f) c.fill(g.f, 'evenodd'); if (g.s) { c.lineWidth = 1.900; c.stroke(g.s) } c.restore() } a += wide[i] }); c.textAlign = 'center'; c.fillStyle = fill
