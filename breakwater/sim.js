@@ -82,7 +82,7 @@ export function simulate(S0, mine, { frames = true, relics = S0.relics || [] } =
   function strike(x, y, n = 2, wide = 1.8) { // lightning runs through all the water it can reach
     const hit = new Set(), seen = new Uint8Array(M), st = [], cells = []; disc(x, y, wide, (i) => { if (w[i] > 0.25) st.push(i); if (v[i] > 0.3) f[i] = 0.6 })
     while (st.length && cells.length < 4000) { const i = st.pop(); if (seen[i]) continue; seen[i] = 1; if (w[i] <= 0.25) continue; const X = i % N, Y = (i / N) | 0; if (Math.hypot(X - x, Y - y) > 20) continue; cells.push(i); if (X > 1) st.push(i - 1); if (X < N - 2) st.push(i + 1); if (Y > 1) st.push(i - N); if (Y < N - 2) st.push(i + N) }
-    near(x, y, wide + 0.4, (t) => hit.add(t)); let wet = 0; for (const t of S.things) { const i = ix(t.x, t.y); if (t.hp > 0 && seen[i] && w[i] > 0.25) { hit.add(t); wet++ } }
+    let wet = 0; if (!cells.length) { const free = clearOf(2.6), l2 = []; disc(x, y, 3.6, (i) => { if (free(i) && w[i] < 0.06 && c[i] <= 0) l2.push(i) }); fxs.push({ for: 90, run: (q) => { if (q % 3 === 0) for (const i of l2) if (w[i] < 0.06) f[i] = Math.max(f[i], 0.7) } }) } else near(x, y, wide + 0.4, (t) => hit.add(t)); for (const t of S.things) { const i = ix(t.x, t.y); if (t.hp > 0 && seen[i] && w[i] > 0.25) { hit.add(t); wet++ } }
     say('bolt', { x, y, wet: cells.filter((_, i) => i % 9 === 0) })
     for (const o of S.adrift) if (Math.hypot(o.x - x, o.y - y) < wide + 1 || (seen[ix(o.x, o.y)] && w[ix(o.x, o.y)] > 0.25)) knock(o)
     if (wet > 1) react('wire', x, y); for (const t of hit) hurt(t, n + (n === 2 && Math.hypot(t.x - x, t.y - y) < wide + 1 ? 1 : 0), 'lightning'); shock(x, y, wide + 2.2)
