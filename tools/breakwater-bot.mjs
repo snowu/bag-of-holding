@@ -10,13 +10,13 @@ import { CARDS, lenOf } from '../breakwater/cards.js'
 import * as H from '../breakwater/home.js'
 const BOSSY = ['crab', 'peak', 'moon']
 const legal = (plays, energy, pay) => { let e = energy; for (let i = 0; i < plays.length; i++) { e -= plays[i].cost; if (e + pay.filter((q) => q < i).length < 0) return null } return e + pay.length }
-function idea(R, S, hand, energy, r) {
+function idea(R, S, hand, energy, r, wise) { // the planner knows to go for the leaders; random play does not
   let last = null; energy += r.pick([0, 0, 1, 2])
   const plays = [], h = [...hand]; let e = energy; const X = process.env.WITHOUT || '', T = !X.includes('touch') && r() < 0.8 ? r.pick(H.WAYS[S.way].touch) : null; if (X.includes('hand')) h.length = 0; if (T) h.push({ id: T, up: S.relics.includes('springtide') })
   if (!X.includes('great') && (S.charge || 0) >= 4 && r() < 0.5) h.push({ id: H.WAYS[S.way].great, up: false })
   for (let g = 0; g < 11 && h.length && e >= 0; g++) {
     const i = Math.floor(r() * h.length), c = h[i]; const k = H.price(R, plays, c); if (k > e) continue; h.splice(i, 1); e -= k; const C = CARDS[c.id]
-    const soon = S.script.filter((q) => q.turn === S.turn && q.k === 'spawn'), b = r.pick(S.builds.filter((q) => q.hp > 0)), afloat = [...S.adrift, ...S.script.filter((q) => q.k === 'drift' && q.turn === S.turn)], raft = afloat.length && r() < 0.3 ? r.pick(afloat) : null, t = raft || (S.things.length && r() < 0.75) ? raft || r.pick(S.things) : soon.length && r() < 0.6 ? r.pick(soon) : b, u = r() * 0.8, cl = (v) => Math.max(1.5, Math.min(N - 2.5, v))
+    const soon = S.script.filter((q) => q.turn === S.turn && q.k === 'spawn'), b = r.pick(S.builds.filter((q) => q.hp > 0)), afloat = [...S.adrift, ...S.script.filter((q) => q.k === 'drift' && q.turn === S.turn)], raft = afloat.length && r() < 0.3 ? r.pick(afloat) : null, chief = wise && S.led && r() < 0.5 && S.things.find((q) => q.lead), t = raft || chief || (S.things.length && r() < 0.75) ? raft || chief || r.pick(S.things) : soon.length && r() < 0.6 ? r.pick(soon) : b, u = r() * 0.8, cl = (v) => Math.max(1.5, Math.min(N - 2.5, v))
     const near = last && r() < 0.55, x = cl(near ? last[0] + (r() - 0.5) * 5 : t.x + (b.x - t.x) * u + (r() - 0.5) * 6), y = cl(near ? last[1] + (r() - 0.5) * 5 : t.y + (b.y - t.y) * u + (r() - 0.5) * 6); if (C.shape !== 'sky') last = [x, y]; const a = Math.atan2(b.y - t.y, b.x - t.x) + (raft ? 0 : C.shape === 'line' ? Math.PI / 2 : Math.PI) + (r() - 0.5), L = lenOf(c) * 0.5
     plays.push({ ...c, cost: k, pts: C.shape === 'line' || C.shape === 'swipe' ? [[cl(x - Math.cos(a) * L), cl(y - Math.sin(a) * L)], [cl(x + Math.cos(a) * L), cl(y + Math.sin(a) * L)]] : C.shape === 'sky' ? [] : [[x, y]] })
   }
@@ -34,7 +34,7 @@ function run({ seed, tries, late = 0, way }) {
     const l = H.choices(R, S), o = l[Math.floor(r() * l.length)], hp0 = R.light; H.begin(R, S, o); const up0 = S.builds.filter((b) => b.k === 'house' && b.hp > 0).length
     R.pile = []; let hand = []; while (!S.over) {
       hand = H.deal(R, S, hand); const flame = H.flame(S)
-      let best = null; for (let i = 0; i < Math.max(1, tries); i++) { const p = tries && !(tries > 1 && !i) ? idea(R, S, hand, flame, r) : []; let q = simulate(S, p, { frames: false }), left = legal(p, flame, q.pay); if (left == null) { p.pop(); while (p.length && legal(p, flame, []) == null) p.pop(); q = simulate(S, p, { frames: false }); left = legal(p, flame, q.pay) } const v = worth(q.S) + Math.min(left, H.keepUp(R)) * 0.6 + q.S.gift * 0.6 + (q.S.charge || 0) * 0.5 + (q.S.over === 'won' ? 3 : 0); if (!best || v > best.v) best = { v, q, p, left } }
+      let best = null; for (let i = 0; i < Math.max(1, tries); i++) { const p = tries && !(tries > 1 && !i) ? idea(R, S, hand, flame, r, tries > 1) : []; let q = simulate(S, p, { frames: false }), left = legal(p, flame, q.pay); if (left == null) { p.pop(); while (p.length && legal(p, flame, []) == null) p.pop(); q = simulate(S, p, { frames: false }); left = legal(p, flame, q.pay) } const v = worth(q.S) + Math.min(left, H.keepUp(R)) * 0.6 + q.S.gift * 0.6 + (q.S.charge || 0) * 0.5 + (q.S.over === 'won' ? 3 : 0); if (!best || v > best.v) best = { v, q, p, left } }
       best.q.S.kept = Math.min(H.keepUp(R), Math.max(0, best.left)); for (const c of best.p) { const k = c.id + (c.ch ? '~' : ''); used[c.id] = (used[c.id] || 0) + 1; if (c.ch) used['charm ' + c.ch] = (used['charm ' + c.ch] || 0) + 1; if (c.i != null) hand = hand.filter((h) => h.i !== c.i) } gifts.push(best.p.filter((c) => !CARDS[c.id].touch).length); for (const e of best.q.ev) if (e.type === 'react' && e.first) met[e.k] = (met[e.k] || 0) + 1
       S = best.q.S; for (const e of best.q.ev) if (e.type === 'death') kills[e.why] = (kills[e.why] || 0) + 1; else if (e.type === 'hurt' && S.builds.some((b) => b.id === e.id)) { const k = o.kind + ':' + e.why; hurt[k] = (hurt[k] || 0) + e.n; if (e.id === L().id) lit[k] = (lit[k] || 0) + e.n }
     }
